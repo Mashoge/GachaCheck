@@ -54,6 +54,9 @@ function followUp(item: Item, now: Date): string {
 export function rightNow(cards: GameCard[], attention: AttentionItem[], now: Date): RightNow | null {
   if (cards.length === 0) return null
   const resting = new Set(cards.filter((c) => c.skipped).map((c) => c.presetId))
+  // A meter that only fills once its main meter is full (WuWa's Waveplate Crystals) adds nothing while the
+  // main meter is full too: "Waveplates are full" already says it.
+  const coveredOverflow = new Set(cards.filter((c) => c.meter?.full && c.overflow).map((c) => `${c.presetId}:${c.overflow!.name}`))
   const t = now.getTime()
 
   const items: Item[] = []
@@ -61,7 +64,9 @@ export function rightNow(cards: GameCard[], attention: AttentionItem[], now: Dat
     if (resting.has(a.presetId)) continue
     const short = SHORT[a.presetId] ?? a.gameName
     const base = { at: a.at, gameName: a.gameName, short, subject: a.subject ?? a.title, count: a.count ?? 0 }
-    if (a.kind === 'full') items.push({ ...base, kind: 'full' })
+    if (a.kind === 'full') {
+      if (!coveredOverflow.has(`${a.presetId}:${base.subject}`)) items.push({ ...base, kind: 'full' })
+    }
     else if (a.kind === 'dailies') items.push({ ...base, kind: 'dailies' })
     else if (a.kind === 'endgame') items.push({ ...base, kind: 'endgame' })
     else if (a.kind === 'event') items.push({ ...base, kind: 'event' })
@@ -79,6 +84,19 @@ export function rightNow(cards: GameCard[], attention: AttentionItem[], now: Dat
       (i.kind === 'cap' && ms(i) <= CAP_SOON_MS) ||
       ((i.kind === 'dailies' || i.kind === 'endgame' || i.kind === 'event') && ms(i) <= DAILY_RUSH_MS))
     .sort((a, b) => a.at.getTime() - b.at.getTime())
+
+  // Several full meters lead together: "Character Pixels and Waveplates are full"
+  const full = urgent.filter((i) => i.kind === 'full')
+  if (full.length > 1) {
+    const rest = urgent.filter((i) => i.kind !== 'full')
+    const more = rest.length > 1 ? ` (+${rest.length - 1} more)` : ''
+    const games = [...new Set(full.map((i) => i.short))].join(' · ')
+    return {
+      tone: 'urgent',
+      text: full.length === 2 ? `${full[0].subject} and ${full[1].subject} are full` : `${full.length} meters are full`,
+      detail: `${full.length === 2 ? games : full.map((i) => `${i.short} ${i.subject}`).join(', ')} · ${rest[0] ? `then ${followUp(rest[0], now)}${more}` : 'nothing else is close'}`,
+    }
+  }
 
   if (urgent.length > 0) {
     const [first, second] = urgent

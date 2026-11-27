@@ -89,4 +89,37 @@ describe('Right now headline', () => {
     expect(r.text).toBe('Tower ends in 30m')
     expect(r.detail).toMatch(/^Wuthering Waves · then Whimpering Wastes resets .+ \(\+1 more\)$/)
   })
+
+  it('leads with all full meters together, leaving out an overflow meter whose main meter is full', () => {
+    const crystals = { ...meter('Waveplate Crystals', null, true), isOverflow: true }
+    const r = rightNow(
+      [
+        card('nte', 'Neverness to Everness', { meter: meter('Character Pixels', null, true), dailyDone: 0 }),
+        wuwa({ meter: meter('Waveplates', null, true), overflow: crystals, dailyDone: 0 }),
+      ],
+      [
+        item('nte', 'Neverness to Everness', 'full', 0, { subject: 'Character Pixels' }),
+        item('wuwa', 'Wuthering Waves', 'full', 0, { subject: 'Waveplate Crystals' }),
+        item('wuwa', 'Wuthering Waves', 'full', 0, { subject: 'Waveplates' }),
+        item('wuwa', 'Wuthering Waves', 'dailies', 84, { count: 3 }),
+        item('nte', 'Neverness to Everness', 'dailies', 144, { count: 7 }),
+      ],
+      NOW,
+    )!
+    expect(r.text).toBe('Character Pixels and Waveplates are full')
+    expect(r.detail).toMatch(/^NTE · WuWa · then 3 WuWa dailies before the .+ reset \(\+1 more\)$/)
+  })
+
+  it('counts three or more full meters', () => {
+    const r = rightNow(
+      [genshin({ meter: meter('Resin', null, true) }), wuwa({ meter: meter('Waveplates', null, true) }), card('nte', 'Neverness to Everness', { meter: meter('Character Pixels', null, true) })],
+      [
+        item('genshin', 'Genshin Impact', 'full', 0, { subject: 'Resin' }),
+        item('wuwa', 'Wuthering Waves', 'full', 0, { subject: 'Waveplates' }),
+        item('nte', 'Neverness to Everness', 'full', 0, { subject: 'Character Pixels' }),
+      ],
+      NOW,
+    )!
+    expect(r).toEqual({ tone: 'urgent', text: '3 meters are full', detail: 'Genshin Resin, WuWa Waveplates, NTE Character Pixels · nothing else is close' })
+  })
 })
