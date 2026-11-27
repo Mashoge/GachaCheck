@@ -2,7 +2,7 @@
 // so it can be unit-tested. The "remind" function loads the rows and sends the result.
 
 import { meterStates, pingThreshold, type MeterRow } from './stamina.ts'
-import { progress } from './progress.ts'
+import { isTaskSkipped, progress } from './progress.ts'
 import { dailyPeriod, weeklyPeriod, type ResetClock, type TaskRule } from './time.ts'
 
 export type ReminderTask = TaskRule & {
@@ -14,6 +14,7 @@ export type ReminderTask = TaskRule & {
   optional: boolean
   archived: boolean
   weekly_target: number | null
+  skipped_until?: string | null // SUP-5
 }
 
 export type ReminderGame = {
@@ -212,9 +213,10 @@ export function whatsLeft(games: ReminderGame[], completions: Completions, now: 
     if (!game.notify_nudge || isSkipped(game, now)) continue
     const clock = clockOf(game)
     const ats = (t: ReminderTask) => completions.get(t.id) ?? []
+    const isActive = (t: ReminderTask) => isVisible(t) && !isTaskSkipped(t, now) // SUP-5: skipped tasks don't nag
 
     const dailies = game.tasks
-      .filter((t) => t.frequency === 'daily' && t.category !== 'endgame' && isVisible(t) && !t.optional)
+      .filter((t) => t.frequency === 'daily' && t.category !== 'endgame' && isActive(t) && !t.optional)
       .filter((t) => !progress(t, ats(t), clock, now).doneForNow)
       .map((t) => t.title)
 
@@ -224,13 +226,13 @@ export function whatsLeft(games: ReminderGame[], completions: Completions, now: 
     const weeklies = !lastDay
       ? []
       : game.tasks
-          .filter((t) => t.frequency === 'weekly' && t.category !== 'endgame' && isVisible(t) && !t.optional)
+          .filter((t) => t.frequency === 'weekly' && t.category !== 'endgame' && isActive(t) && !t.optional)
           .map((t) => ({ t, p: progress(t, ats(t), clock, now) }))
           .filter(({ p }) => !p.doneForNow)
           .map(({ t, p }) => (p.target > 1 ? `${t.title} (${p.count} of ${p.target})` : t.title))
 
     const endgame: GameLeft['endgame'] = []
-    for (const t of game.tasks.filter((x) => x.category === 'endgame' && isVisible(x))) {
+    for (const t of game.tasks.filter((x) => x.category === 'endgame' && isActive(x))) {
       const p = progress(t, ats(t), clock, now)
       if (!p.period?.end || p.doneForNow || p.period.start > now) continue // not open yet
       if (p.period.end.getTime() - now.getTime() <= ENDGAME_HORIZON_MS) endgame.push({ title: t.title, endsAt: p.period.end })

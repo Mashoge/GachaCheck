@@ -56,25 +56,46 @@ export function Check({ done }: { done: boolean }) {
   )
 }
 
-export function TaskRow({ task, done, onToggle, meta }: { task: Task; done: boolean; onToggle: () => void; meta?: string }) {
+/** SUP-5: Skip (this cycle) or Undo, at the end of a task row. `skipped` is the "until" label when skipped. */
+export type SkipControl = { skipped: string | null; onSkip: () => void; onUndo: () => void }
+
+function SkipButton({ title, done, skip }: { title: string; done: boolean; skip?: SkipControl }) {
+  if (!skip) return null
+  if (skip.skipped) {
+    return <Button variant="link" size="sm" className="shrink-0" onClick={skip.onUndo} aria-label={`Undo skip for ${title}`}>Undo</Button>
+  }
+  if (done) return null
+  return <Button variant="quiet" size="sm" className="shrink-0" onClick={skip.onSkip} aria-label={`Skip ${title} this cycle`}>Skip</Button>
+}
+
+export function SkippedTag({ label }: { label: string }) {
+  return <span className="gc-tag" data-tone="rest">Skipped until {label}</span>
+}
+
+export function TaskRow({ task, done, onToggle, meta, skip }: { task: Task; done: boolean; onToggle: () => void; meta?: string; skip?: SkipControl }) {
+  const skipped = skip?.skipped ?? null
   return (
-    <Button
-      variant="quiet"
-      aria-pressed={done}
-      onClick={onToggle}
-      className="gc-task flex min-h-12 w-full items-center justify-start gap-3 rounded-none border-b border-line py-2 text-left"
-      style={{ display: 'flex', justifyContent: 'flex-start', minHeight: 48, paddingInline: 0, borderRadius: 0 }}
-    >
-      <Check done={done} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex flex-wrap items-center gap-2">
-          <span className={`gc-task-title text-sm ${done ? 'text-muted line-through' : ''}`}>{task.title}</span>
-          {task.optional && <span className="gc-tag" data-tone="rest">Optional</span>}
+    <div className="gc-task flex min-h-12 w-full items-center gap-2 border-b border-line">
+      <Button
+        variant="quiet"
+        aria-pressed={done}
+        onClick={onToggle}
+        className="flex min-h-12 min-w-0 flex-1 items-center justify-start gap-3 rounded-none py-2 text-left"
+        style={{ display: 'flex', justifyContent: 'flex-start', minHeight: 48, paddingInline: 0, borderRadius: 0 }}
+      >
+        <span className={skipped ? 'opacity-40' : undefined}><Check done={done} /></span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className={`gc-task-title text-sm ${done ? 'text-muted line-through' : skipped ? 'opacity-60' : ''}`}>{task.title}</span>
+            {task.optional && <span className="gc-tag" data-tone="rest">Optional</span>}
+            {skipped && !done && <SkippedTag label={skipped} />}
+          </span>
+          {task.note && !done && !skipped && <span className="text-xs text-muted">{task.note}</span>}
         </span>
-        {task.note && !done && <span className="text-xs text-muted">{task.note}</span>}
-      </span>
-      {meta && <span className="whitespace-nowrap text-xs text-muted">{meta}</span>}
-    </Button>
+        {meta && <span className="whitespace-nowrap text-xs text-muted">{meta}</span>}
+      </Button>
+      <SkipButton title={task.title} done={done} skip={skip} />
+    </div>
   )
 }
 
@@ -152,14 +173,16 @@ export function EndDateEditor({ task, active, timezone, zoneLabel, now, onSave }
   )
 }
 
-export function CountedRow({ task, progress, onAdd, onUndo }: { task: Task; progress: { count: number; target: number; done: boolean; today: boolean; doneForNow: boolean }; onAdd: () => void; onUndo: () => void }) {
+export function CountedRow({ task, progress, onAdd, onUndo, skip }: { task: Task; progress: { count: number; target: number; done: boolean; today: boolean; doneForNow: boolean }; onAdd: () => void; onUndo: () => void; skip?: SkipControl }) {
+  const skipped = skip?.skipped ?? null
   return (
     <div className="gc-task flex min-h-12 items-center gap-3 border-b border-line py-2">
-      <Check done={progress.doneForNow} />
+      <span className={skipped ? 'opacity-40' : undefined}><Check done={progress.doneForNow} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className={`text-sm ${progress.doneForNow ? 'text-muted' : ''}`}>
-          {task.title}
-          {progress.today && !progress.done && <span className="ml-2 text-xs">· done today</span>}
+        <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm ${progress.doneForNow ? 'text-muted' : ''}`}>
+          <span className={skipped ? 'opacity-60' : undefined}>{task.title}</span>
+          {progress.today && !progress.done && <span className="text-xs">· done today</span>}
+          {skipped && !progress.done && <SkippedTag label={skipped} />}
         </span>
         {task.note && !progress.done && <span className="text-xs text-muted">{task.note}</span>}
         <span aria-hidden="true" className="gc-slant-bar block max-w-48 !h-1.5">
@@ -189,6 +212,7 @@ export function CountedRow({ task, progress, onAdd, onUndo }: { task: Task; prog
       >
         +
       </Button>
+      <SkipButton title={task.title} done={progress.done} skip={skip} />
     </div>
   )
 }

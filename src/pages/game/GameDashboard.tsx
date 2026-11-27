@@ -3,10 +3,10 @@ import SpendPrompt from '../../components/SpendPrompt'
 import { findPreset, findServer } from '../../data/presets'
 import { meterStates } from '../../lib/stamina'
 import { dailyPeriod, formatDuration, formatWhen, weeklyPeriod } from '../../lib/time'
-import { clockOf, dailiesLeft, isSkippedNow, isVisible, periodCompletionIds, taskProgress, type Task, type TodayData } from '../../lib/today'
+import { clockOf, dailiesLeft, isSkippedNow, isTaskSkipped, isVisible, periodCompletionIds, taskProgress, type Task, type TodayData } from '../../lib/today'
 import { useBulkUndo } from '../../components/bulkUndo/useBulkUndo'
 import { Button, cx } from '../../components/ui'
-import { Check, CountedRow, EndDateEditor, LookSwitch, MeterCard, TaskRow } from './GameParts'
+import { Check, CountedRow, EndDateEditor, LookSwitch, MeterCard, TaskRow, type SkipControl } from './GameParts'
 import { GameIcon } from '../../components/GameIcon'
 import { useGameIcons } from '../../lib/useGameIcons'
 import { useGameFonts } from '../../lib/gameFonts'
@@ -25,9 +25,11 @@ type Props = {
   onSetEndDate: (task: Task, endsAt: string, startDay: string | null, cycleOver: boolean) => void
   /** TOD-7: rest this game until its next daily reset (true), or bring it back (false) */
   onSetSkipped?: (skip: boolean) => void
+  /** SUP-5: skip one task until the end of its current cycle (a date), or bring it back (null) */
+  onSkipTask?: (task: Task, until: Date | null) => void
 }
 
-export default function GameDashboard({ game, data, now, quick, onTick, onRemove, onSetMeter, onSetEndDate, onSetSkipped }: Props) {
+export default function GameDashboard({ game, data, now, quick, onTick, onRemove, onSetMeter, onSetEndDate, onSetSkipped, onSkipTask }: Props) {
   const icons = useGameIcons([game]) // LTR-8
   // THM-11: the game's own numerals on its themed page, on the same terms as Today (mouse devices, not Data saver)
   const canHover = useMedia('(hover: hover) and (pointer: fine)')
@@ -58,6 +60,18 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
 
   const progressOf = (t: Task) => taskProgress(t, data, clock, now)
   const completionIds = (t: Task) => periodCompletionIds(t, data, clock, now)
+  const skippedNow = (t: Task) => isTaskSkipped(t, now)
+
+  // SUP-5: Skip lasts until the end of the task's current cycle. Goals have no cycle, and a mode that hasn't
+  // opened yet (or has no dates) has nothing to skip, so those get no Skip.
+  const skipOf = (t: Task): SkipControl | undefined => {
+    if (!onSkipTask) return undefined
+    const p = progressOf(t)
+    if (skippedNow(t)) return { skipped: formatWhen(new Date(t.skipped_until!), now), onSkip: () => {}, onUndo: () => onSkipTask(t, null) }
+    if (t.category === 'goal' || !p.period?.end || p.period.start > now) return undefined
+    const end = p.period.end
+    return { skipped: null, onSkip: () => onSkipTask(t, end), onUndo: () => {} }
+  }
 
   // A "Spend …" task is linked to a stamina meter in the preset. Ticking it asks what the meter shows now,
   // so reminders keep working from a real value.
@@ -104,6 +118,7 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
       if (askFor === t.id) setAskFor(null)
     } else {
       onTick(t, p.period.start)
+      if (skippedNow(t)) onSkipTask?.(t, null) // did it after all: no longer skipped
       if (meterFor(t)) setAskFor(t.id)
     }
   }
@@ -183,11 +198,12 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
         <div className="flex flex-col gap-5 [grid-area:checklist]">
           {groups.map((group) => {
             // Counted the same way as Today: optional tasks are listed but not counted (THM-8)
-            const required = group.items.filter((t) => !t.optional)
+            // SUP-5: skipped tasks leave the count too, until their reset
+            const required = group.items.filter((t) => !t.optional && !skippedNow(t))
             const done = required.filter((t) => progressOf(t).doneForNow).length
             const optionalCount = group.items.length - required.length
             // A task that is waiting for its stamina value stays visible until that is answered
-            const shown = quick ? group.items.filter((t) => !progressOf(t).doneForNow || t.id === askFor) : group.items
+            const shown = quick ? group.items.filter((t) => (!progressOf(t).doneForNow && !skippedNow(t)) || t.id === askFor) : group.items
             return (
               <Panel
                 key={group.label}
@@ -214,10 +230,10 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
                 <div className="flex flex-col [&>*:last-child]:border-b-0">
                   {shown.map((t) =>
                     t.weekly_target ? (
-                      <CountedRow key={t.id} task={t} progress={progressOf(t)} onAdd={() => onTick(t, progressOf(t).period!.start)} onUndo={() => onRemove(t, completionIds(t).slice(-1))} />
+                      <CountedRow key={t.id} task={t} progress={progressOf(t)} onAdd={() => onTick(t, progressOf(t).period!.start)} onUndo={() => onRemove(t, completionIds(t).slice(-1))} skip={skipOf(t)} />
                     ) : (
                       <Fragment key={t.id}>
-                        <TaskRow task={t} done={progressOf(t).done} onToggle={() => toggle(t)} />
+                        <TaskRow task={t} done={progressOf(t).done} onToggle={() => toggle(t)} skip={skipOf(t)} />
                         {askFor === t.id && meterFor(t) && (
                           <SpendPrompt
                             meter={meterFor(t)!}
@@ -248,12 +264,13 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
             <Panel label="Endgame">
               <div className="-mx-4 flex flex-col divide-y divide-line">
                 {endgame
-                  .filter((t) => !quick || !progressOf(t).done)
+                  .filter((t) => !quick || (!progressOf(t).done && !skippedNow(t)))
                   .map((t) => {
                     const p = progressOf(t)
+                    const skip = skipOf(t)
                     const notStarted = !!p.period && p.period.start > now // e.g. Endstate Matrix opens 7 days into a version
                     const left = p.period?.end ? p.period.end.getTime() - now.getTime() : null
-                    const soon = !notStarted && left !== null && left < 3 * 86_400_000 && !p.done
+                    const soon = !notStarted && left !== null && left < 3 * 86_400_000 && !p.done && !skip?.skipped
                     return (
                       <div key={t.id} className="gc-end-row flex flex-col">
                         <Button
@@ -272,7 +289,7 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
                                 ? 'Dates not set yet'
                                 : notStarted
                                   ? `Opens ${formatWhen(p.period.start, now)}`
-                                  : p.done ? 'Cleared this cycle' : soon ? 'Not cleared · ending soon' : 'Not cleared'}
+                                  : p.done ? 'Cleared this cycle' : skip?.skipped ? 'Skipped this cycle' : soon ? 'Not cleared · ending soon' : 'Not cleared'}
                             </span>
                           </span>
                           {(notStarted || left !== null) && (
@@ -284,6 +301,18 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
                             </span>
                           )}
                         </Button>
+                        {/* SUP-5: skip this cycle (no reminders, not counted), or take it back */}
+                        {skip && (skip.skipped || !p.done) && (
+                          <Button
+                            variant="link"
+                            size="sm"
+                            className="self-start px-4 pb-2"
+                            onClick={skip.skipped ? skip.onUndo : skip.onSkip}
+                            aria-label={skip.skipped ? `Undo skip for ${t.title}` : `Skip ${t.title} this cycle`}
+                          >
+                            {skip.skipped ? 'Undo skip' : 'Skip this cycle'}
+                          </Button>
+                        )}
                         {/* Modes without a fixed schedule: you enter when the current cycle ends */}
                         {t.frequency === 'dated' && (
                           <EndDateEditor

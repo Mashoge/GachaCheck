@@ -1,0 +1,113 @@
+// The "Right now" headline at the top of Today: one sentence that answers "do I need to do anything now?".
+// The most pressing thing wins, in four steps:
+//   1. urgent: a meter is full (being wasted), or caps within an hour
+//   2. urgent: a deadline within 3 hours: a reset with dailies left, an endgame mode or an event ending
+//   3. soon:   dailies left, nothing close
+//   4. clear:  nothing left; says when something will next need you
+// Games resting today (TOD-7) are left out, like everywhere else. Pure, so it is unit-tested; the same sentence
+// is meant for notifications and widgets later.
+
+import { formatClock, formatDuration, formatWhen } from './time'
+import { DAILY_RUSH_MS, type AttentionItem, type GameCard } from './today'
+
+export const CAP_SOON_MS = 3_600_000 // a meter capping within an hour counts as urgent
+
+export type RightNow = { tone: 'urgent' | 'soon' | 'clear'; text: string; detail: string }
+
+type Item = {
+  kind: 'full' | 'cap' | 'dailies' | 'endgame' | 'event'
+  at: Date
+  gameName: string
+  short: string
+  subject: string // meter, mode or event name
+  count: number // dailies left
+}
+
+const SHORT: Record<string, string> = { genshin: 'Genshin', wuwa: 'WuWa', nte: 'NTE' }
+const plural = (name: string) => name.endsWith('s')
+const dailies = (n: number, game = '') => `${n}${game ? ` ${game}` : ''} ${n === 1 ? 'daily' : 'dailies'}`
+
+/** The leading sentence for an item. */
+function headline(item: Item, now: Date): string {
+  const left = formatDuration(item.at.getTime() - now.getTime())
+  switch (item.kind) {
+    case 'full': return `${item.subject} ${plural(item.subject) ? 'are' : 'is'} full`
+    case 'cap': return `${item.subject} ${plural(item.subject) ? 'cap' : 'caps'} in ${left}`
+    case 'dailies': return `Last ${left} for ${dailies(item.count, item.short)}`
+    case 'endgame': return `${item.subject} resets in ${left}`
+    case 'event': return `${item.subject} ends in ${left}`
+  }
+}
+
+/** The same item as a short follow-up ("then …", "next: …"). */
+function followUp(item: Item, now: Date): string {
+  const when = formatWhen(item.at, now)
+  switch (item.kind) {
+    case 'full': return `${item.short} ${item.subject} ${plural(item.subject) ? 'are' : 'is'} full`
+    case 'cap': return `${item.short} ${item.subject} ${plural(item.subject) ? 'cap' : 'caps'} at ${when}`
+    case 'dailies': return `${dailies(item.count, item.short)} before the ${formatClock(item.at)} reset`
+    case 'endgame': return `${item.subject} resets ${when}`
+    case 'event': return `${item.subject} ends ${when}`
+  }
+}
+
+export function rightNow(cards: GameCard[], attention: AttentionItem[], now: Date): RightNow | null {
+  if (cards.length === 0) return null
+  const resting = new Set(cards.filter((c) => c.skipped).map((c) => c.presetId))
+  const t = now.getTime()
+
+  const items: Item[] = []
+  for (const a of attention) {
+    if (resting.has(a.presetId)) continue
+    const short = SHORT[a.presetId] ?? a.gameName
+    const base = { at: a.at, gameName: a.gameName, short, subject: a.subject ?? a.title, count: a.count ?? 0 }
+    if (a.kind === 'full') items.push({ ...base, kind: 'full' })
+    else if (a.kind === 'dailies') items.push({ ...base, kind: 'dailies' })
+    else if (a.kind === 'endgame') items.push({ ...base, kind: 'endgame' })
+    else if (a.kind === 'event') items.push({ ...base, kind: 'event' })
+  }
+  // Main meters still filling (from the cards, so a meter below its ping level still counts for "next")
+  for (const c of cards) {
+    if (c.skipped || !c.meter || c.meter.full || !c.meter.fullAt) continue
+    items.push({ kind: 'cap', at: c.meter.fullAt, gameName: c.name, short: SHORT[c.presetId] ?? c.name, subject: c.meter.name, count: 0 })
+  }
+
+  const ms = (i: Item) => i.at.getTime() - t
+  const urgent = items
+    .filter((i) =>
+      i.kind === 'full' ||
+      (i.kind === 'cap' && ms(i) <= CAP_SOON_MS) ||
+      ((i.kind === 'dailies' || i.kind === 'endgame' || i.kind === 'event') && ms(i) <= DAILY_RUSH_MS))
+    .sort((a, b) => a.at.getTime() - b.at.getTime())
+
+  if (urgent.length > 0) {
+    const [first, second] = urgent
+    const more = urgent.length > 2 ? ` (+${urgent.length - 2} more)` : ''
+    return {
+      tone: 'urgent',
+      text: headline(first, now),
+      detail: `${first.gameName} · ${second ? `then ${followUp(second, now)}${more}` : 'nothing else is close'}`,
+    }
+  }
+
+  const upcoming = items.filter((i) => i.kind !== 'dailies' && ms(i) > 0).sort((a, b) => a.at.getTime() - b.at.getTime())
+  const next = upcoming[0]
+  const left = items.filter((i) => i.kind === 'dailies').reduce((n, i) => n + i.count, 0)
+
+  if (left > 0) {
+    return {
+      tone: 'soon',
+      text: `${dailies(left)} left today`,
+      detail: next ? `Nothing urgent · next: ${followUp(next, now)}` : 'Nothing urgent',
+    }
+  }
+
+  const hadDailies = cards.some((c) => !c.skipped && c.dailyTotal > 0)
+  const start = hadDailies ? 'Dailies done' : 'Nothing to do'
+  if (!next) return { tone: 'clear', text: 'All clear', detail: `${start} · nothing coming up` }
+  return {
+    tone: 'clear',
+    text: `All clear until ${formatWhen(next.at, now)}`,
+    detail: `${start} · next: ${next.kind === 'cap' ? `${next.short} ${next.subject} ${plural(next.subject) ? 'cap' : 'caps'}` : followUp(next, now)}`,
+  }
+}

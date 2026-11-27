@@ -438,6 +438,7 @@ export type Database = {
           note: string | null
           optional: boolean
           preset_key: string | null
+          skipped_until: string | null
           sort_order: number
           title: string
           user_id: string
@@ -459,6 +460,7 @@ export type Database = {
           note?: string | null
           optional?: boolean
           preset_key?: string | null
+          skipped_until?: string | null
           sort_order?: number
           title: string
           user_id?: string
@@ -480,6 +482,7 @@ export type Database = {
           note?: string | null
           optional?: boolean
           preset_key?: string | null
+          skipped_until?: string | null
           sort_order?: number
           title?: string
           user_id?: string

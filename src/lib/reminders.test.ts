@@ -119,6 +119,15 @@ describe("what's left", () => {
     expect(whatsLeft([game({ tasks: t, notify_nudge: false })], ticks({}), NINE_PM)).toEqual([])
     expect(whatsLeft([game({ tasks: t, skipped_until: '2026-11-13T04:00:00+08:00' })], ticks({}), NINE_PM)).toEqual([])
   })
+
+  it('leaves out a task skipped for this cycle, and brings it back after (SUP-5)', () => {
+    const skipped = task('Weekly boss', { skipped_until: '2026-11-13T04:00:00+08:00' })
+    const [g] = whatsLeft([game({ tasks: [task('Daily activity'), skipped] })], ticks({}), NINE_PM)
+    expect(g.dailies).toEqual(['Daily activity'])
+    const boss = task('Endstate Matrix', { category: 'endgame', frequency: 'dated', cycle_ends_at: '2026-11-13T04:00:00', skipped_until: '2026-11-13T04:00:00+08:00' })
+    expect(whatsLeft([game({ tasks: [boss] })], ticks({}), NINE_PM)).toEqual([])
+    expect(whatsLeft([game({ tasks: [task('Daily activity', { skipped_until: '2026-11-12T04:00:00+08:00' })] })], ticks({}), NINE_PM)[0].dailies).toEqual(['Daily activity'])
+  })
 })
 
 describe('evening nudge', () => {

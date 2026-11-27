@@ -114,7 +114,7 @@ async function cleanEndedPictures(db: Db, userId: string, now: Date, apply: bool
 
 const GAME_COLUMNS =
   'id, user_id, name, preset_id, server, timezone, daily_reset_time, weekly_reset_day, notify_nudge, notify_stamina, notify_events, skipped_until, ' +
-  'tasks(id, title, preset_key, frequency, category, hidden, optional, archived, weekly_target, monthly_day, cycle_anchor, cycle_days, cycle_ends_at), ' +
+  'tasks(id, title, preset_key, frequency, category, hidden, optional, archived, weekly_target, monthly_day, cycle_anchor, cycle_days, cycle_ends_at, skipped_until), ' +
   'stamina_meters(id, name, cap, minutes_per_point, fills_when_full_of, current_value, value_recorded_at, ping_at)'
 
 const json = (body: unknown, status = 200) =>

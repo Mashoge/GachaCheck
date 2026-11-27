@@ -13,7 +13,7 @@ import { useGameIcons } from '../lib/useGameIcons'
 
 export default function GamePage() {
   const { presetId } = useParams()
-  const { data, error, loading, refresh, addCompletion, removeCompletions, setMeterValue, setSkipped } = useTodayData()
+  const { data, error, loading, refresh, addCompletion, removeCompletions, setMeterValue, setSkipped, setTaskSkipped } = useTodayData()
   const now = useNow()
   // Phone opens on "What's left", PC on "Everything"; after that, the last choice on this device
   const [view, setView] = useState<GameView>(() => initialGameView())
@@ -86,6 +86,7 @@ export default function GamePage() {
           onSetMeter={(meterId, value) => void setMeterValue(game, meterId, value)}
           onSetEndDate={(task, endsAt, startDay, cycleOver) => void saveEndDate(task, endsAt, startDay, cycleOver)}
           onSetSkipped={(skip) => void setSkipped(game, skip)}
+          onSkipTask={(task, until) => void setTaskSkipped(task.id, until)}
         />
       )}
     </div>

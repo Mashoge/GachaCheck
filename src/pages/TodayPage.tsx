@@ -14,6 +14,8 @@ import { useMedia } from '../lib/useMedia'
 import { useDataSaver } from '../lib/dataSaver'
 import { useGameIcons } from '../lib/useGameIcons'
 import { useEvenRows } from '../lib/useEvenRows'
+import { rightNow } from '../lib/rightNow'
+import { RightNowLine } from '../components/RightNowLine'
 
 // Small colour cue per game; the only game-specific colour in the neutral look.
 const DOT: Record<string, string> = { genshin: 'bg-game-genshin', wuwa: 'bg-game-wuwa', nte: 'bg-game-nte' }
@@ -104,6 +106,7 @@ export default function TodayPage() {
   useEvenRows(cardGrid, '[data-name-row]', today?.cards.length ?? 0)
 
   const progress = today?.dailyProgress
+  const headline = today ? rightNow(today.cards, today.attention, now) : null
   const leftOverall = progress ? progress.total - progress.done : 0
   // What's left, split by when it resets: games can reset at different hours (NTE an hour after
   // Genshin and WuWa in Asia), so one "next reset" would only be true for some of them
@@ -117,13 +120,14 @@ export default function TodayPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-3">
+      <header className="flex flex-col gap-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <PageTitle>Today</PageTitle>
           <span className="text-sm text-muted">
             {now.toLocaleDateString([], { weekday: 'long' })} · {formatClock(now)}
           </span>
         </div>
+        {headline && <RightNowLine state={headline} />}
         {progress && progress.total > 0 && (
           <section aria-labelledby="overall-daily-progress" className="flex flex-col gap-1">
             <h2 id="overall-daily-progress" className="gc-label">Daily progress</h2>

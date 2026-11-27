@@ -4,7 +4,7 @@ import { loadGames, type GameSummary } from './games'
 import { messageOf } from './errors'
 import { meterStates, overCapBy, pingThreshold, type MeterState } from './stamina'
 import { dailyPeriod, formatDuration, formatWhen, type ResetClock } from './time'
-import { progress } from '../../supabase/functions/_shared/progress.ts'
+import { isTaskSkipped, progress } from '../../supabase/functions/_shared/progress.ts'
 import { useRefreshOnFocus } from './useRefreshOnFocus'
 import { createShared } from './shared'
 import { groupCompletionRows, nonResettingTaskIds, type CompletionRow } from './completionHistory'
@@ -23,6 +23,8 @@ export type TodayData = {
 /** TOD-7: a game is resting until its skipped_until moment (its next daily reset). Same rule as the reminder job. */
 export const isSkippedNow = (game: { skipped_until?: string | null }, now: Date) =>
   !!game.skipped_until && new Date(game.skipped_until) > now
+
+export { isTaskSkipped } // SUP-5: one task skipped for its current cycle (same rule as the reminder job)
 
 export const clockOf = (game: Game): ResetClock => ({
   timezone: game.timezone,
@@ -59,7 +61,7 @@ export function dailiesLeft(game: Game, data: TodayData, now: Date): Task[] {
   return game.tasks.filter(
     (t) =>
       t.frequency === 'daily' && t.category !== 'endgame' && !t.archived && !t.hidden && !t.optional && t.weekly_target == null &&
-      !taskProgress(t, data, clock, now).doneForNow,
+      !isTaskSkipped(t, now) && !taskProgress(t, data, clock, now).doneForNow,
   )
 }
 
@@ -231,7 +233,26 @@ export function useTodayData() {
     [refresh, setData],
   )
 
-  return { data, error, loading: !data && !error, refresh, addCompletion, removeCompletions, setMeterValue, setSkipped }
+  // SUP-5: skip one task until the end of its current cycle, or bring it back (until = null).
+  const setTaskSkipped = useCallback(
+    async (taskId: string, until: Date | null) => {
+      const value = until ? until.toISOString() : null
+      setData((d) => ({
+        ...d,
+        games: d.games.map((g) => (g.tasks.some((t) => t.id === taskId) ? { ...g, tasks: g.tasks.map((t) => (t.id === taskId ? { ...t, skipped_until: value } : t)) } : g)),
+      }))
+      try {
+        const { error: err } = await supabase.from('tasks').update({ skipped_until: value }).eq('id', taskId)
+        if (err) throw err
+      } catch (err) {
+        setError(messageOf(err))
+        await refresh()
+      }
+    },
+    [refresh, setData],
+  )
+
+  return { data, error, loading: !data && !error, refresh, addCompletion, removeCompletions, setMeterValue, setSkipped, setTaskSkipped }
 }
 
 // ---- What Today shows ----
@@ -243,6 +264,11 @@ export type AttentionItem = {
   title: string
   at: Date // when it happens (now for things already full)
   urgent: boolean
+  // What it is, for the "Right now" headline: a full meter, a meter about to cap, dailies before the reset,
+  // an endgame mode or an event ending. `subject` is the meter, mode or event name; `count` the dailies left.
+  kind: 'full' | 'meter' | 'dailies' | 'endgame' | 'event'
+  subject?: string
+  count?: number
 }
 
 export type DailyProgress = {
@@ -322,7 +348,8 @@ const DAY = 86_400_000
 export const isVisible = (t: Task) => !t.archived && !t.hidden
 
 // Optional tasks (subscriptions, mail) don't count towards "dailies left".
-const counted = (t: Task) => isVisible(t) && !t.optional
+// SUP-5: neither do tasks skipped for this cycle.
+const counted = (t: Task, now: Date) => isVisible(t) && !t.optional && !isTaskSkipped(t, now)
 
 export function buildToday(data: TodayData, now: Date) {
   const horizon = now.getTime() + DAY
@@ -336,19 +363,19 @@ export function buildToday(data: TodayData, now: Date) {
     const doneFor = (t: Task) => taskProgress(t, data, clock, now).done
 
     // Dailies
-    const dailies = game.tasks.filter((t) => t.frequency === 'daily' && counted(t))
+    const dailies = game.tasks.filter((t) => t.frequency === 'daily' && counted(t, now))
     const dailyDone = dailies.filter(doneFor).length
     const left = dailies.length - dailyDone
     const skipped = isSkippedNow(game, now)
     if (left > 0 && !skipped) {
       attention.push({
         key: `${game.id}-dailies`, presetId, gameName: game.name,
-        title: `${left} ${left === 1 ? 'daily' : 'dailies'} left`, at: day.end!, urgent: false,
+        title: `${left} ${left === 1 ? 'daily' : 'dailies'} left`, at: day.end!, urgent: false, kind: 'dailies', count: left,
       })
     }
 
     // Weeklies (THM-8: the card's "This week" line)
-    const weeklies = game.tasks.filter((t) => t.frequency === 'weekly' && counted(t))
+    const weeklies = game.tasks.filter((t) => t.frequency === 'weekly' && counted(t, now))
     const weeklyDone = weeklies.filter(doneFor).length
 
     // Stamina: full, or at its ping threshold (SUP-3; default within 10% of cap)
@@ -362,20 +389,20 @@ export function buildToday(data: TodayData, now: Date) {
         // Above the cap after a refill is allowed (STA-1), and said so, since it isn't the same as just full
         const over = overCapBy(m)
         const state = over > 0 ? `above cap (+${over})` : 'full'
-        attention.push({ key: m.id, presetId, gameName: game.name, title: `${m.name} ${m.name.endsWith('s') ? 'are' : 'is'} ${state}`, at: now, urgent: true })
+        attention.push({ key: m.id, presetId, gameName: game.name, title: `${m.name} ${m.name.endsWith('s') ? 'are' : 'is'} ${state}`, at: now, urgent: true, kind: 'full', subject: m.name })
       } else if (m.value >= threshold && m.fullAt && m.fullAt.getTime() <= horizon) {
-        attention.push({ key: m.id, presetId, gameName: game.name, title: `${m.name} caps at ${formatWhen(m.fullAt, now)}`, at: m.fullAt, urgent: false })
+        attention.push({ key: m.id, presetId, gameName: game.name, title: `${m.name} caps at ${formatWhen(m.fullAt, now)}`, at: m.fullAt, urgent: false, kind: 'meter', subject: m.name })
       }
     }
 
     // Endgame not cleared and ending within 24 h; also the soonest one for the card
     let soonest: GameCard['note'] = null
-    for (const t of game.tasks.filter((x) => x.category === 'endgame' && isVisible(x))) {
+    for (const t of game.tasks.filter((x) => x.category === 'endgame' && isVisible(x) && !isTaskSkipped(x, now))) {
       const progress = taskProgress(t, data, clock, now)
       if (!progress.period?.end || progress.done || progress.period.start > now) continue
       const at = progress.period.end
       if (at.getTime() <= horizon) {
-        attention.push({ key: t.id, presetId, gameName: game.name, title: `${t.title} not cleared`, at, urgent: true })
+        attention.push({ key: t.id, presetId, gameName: game.name, title: `${t.title} not cleared`, at, urgent: true, kind: 'endgame', subject: t.title })
       }
       if (!soonest || (soonest.at && at < soonest.at)) {
         soonest = { text: `${t.title} not cleared`, title: t.title, at, soon: at.getTime() - now.getTime() < 3 * DAY }
@@ -386,7 +413,7 @@ export function buildToday(data: TodayData, now: Date) {
     for (const ev of data.events.filter((e) => e.game_id === game.id)) {
       const at = new Date(ev.ends_at)
       if (at.getTime() <= horizon) {
-        attention.push({ key: ev.id, presetId, gameName: game.name, title: `${ev.name} ends`, at, urgent: true })
+        attention.push({ key: ev.id, presetId, gameName: game.name, title: `${ev.name} ends`, at, urgent: true, kind: 'event', subject: ev.name })
       }
     }
 

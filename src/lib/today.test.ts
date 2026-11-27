@@ -238,3 +238,24 @@ describe('leftByReset', () => {
     ])).toEqual([{ at: at(20), left: 3 }])
   })
 })
+
+describe('skipping one task (SUP-5)', () => {
+  const until = '2026-11-17T04:00:00+08:00'
+  const data = (tasks: Task[]): TodayData => ({ games: [game('game-a', tasks)], completions: new Map([['a-done', [{ id: 'c', at: completedAt }]]]), events: [] })
+
+  it('leaves a skipped daily out of progress and the dailies-left row', () => {
+    const today = buildToday(data([task('a-done'), task('a-open'), task('a-skipped', { skipped_until: until })]), now)
+    expect(today.dailyProgress).toEqual({ done: 1, total: 2 })
+    expect(today.attention.find((a) => a.kind === 'dailies')?.count).toBe(1)
+  })
+
+  it('counts it again once its cycle is over', () => {
+    const today = buildToday(data([task('a-done'), task('a-skipped', { skipped_until: '2026-11-16T04:00:00+08:00' })]), now)
+    expect(today.dailyProgress).toEqual({ done: 1, total: 2 })
+  })
+
+  it('leaves a skipped endgame mode out of Needs attention', () => {
+    const mode = task('Abyss', { category: 'endgame', frequency: 'dated', cycle_ends_at: '2026-11-16T20:00:00', skipped_until: '2026-11-16T20:00:00+08:00' })
+    expect(buildToday(data([mode]), now).attention.map((a) => a.kind)).not.toContain('endgame')
+  })
+})

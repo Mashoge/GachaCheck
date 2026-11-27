@@ -2,6 +2,10 @@
 
 import { countIn, dailyPeriod, taskPeriod, weeklyPeriod, type ResetClock, type TaskRule } from './time.ts'
 
+/** SUP-5: a task skipped for its current cycle stays out of progress, "what's left" and reminders until then. */
+export const isTaskSkipped = (task: { skipped_until?: string | null }, now: Date) =>
+  !!task.skipped_until && new Date(task.skipped_until) > now
+
 export type ProgressTask = TaskRule & { weekly_target: number | null }
 
 export type Progress = {
