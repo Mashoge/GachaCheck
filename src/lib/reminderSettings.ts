@@ -14,12 +14,14 @@ export type Settings = {
   work_end: string | null
   work_days: number[]
   event_reminder_days: number
+  reset_message_enabled: boolean // REM-6
+  discord_user_id: string | null // REM-8
   last_reminder_run_at: string | null
 }
 
 export type GameSwitches = { id: string; name: string; preset_id: string | null; icon_path: string | null; notify_nudge: boolean; notify_stamina: boolean; notify_events: boolean }
 
-const SETTINGS_COLUMNS = 'user_id, timezone, nudge_enabled, nudge_time, quiet_start, quiet_end, work_start, work_end, work_days, event_reminder_days, last_reminder_run_at'
+const SETTINGS_COLUMNS = 'user_id, timezone, nudge_enabled, nudge_time, quiet_start, quiet_end, work_start, work_end, work_days, event_reminder_days, reset_message_enabled, discord_user_id, last_reminder_run_at'
 
 async function loadReminderSettings() {
   const [settingsRes, gamesRes] = await Promise.all([

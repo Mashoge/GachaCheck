@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildReminders, earlyStaminaReminders, eventReminders, inQuietHours, inWorkHours, nudgeReminder, rankLeft, staminaReminders, toMessages, whatsLeft, withoutRepeatedEvents,
+  buildReminders, discordBody, earlyStaminaReminders, eventReminders, inQuietHours, inWorkHours, nudgeReminder, rankLeft, resetMessages, staminaReminders, toMessages, whatsLeft, withoutRepeatedEvents,
   type Completions, type ReminderEvent, type ReminderGame, type ReminderSettings, type ReminderTask,
 } from '../../supabase/functions/_shared/reminders.ts'
 
@@ -496,5 +496,59 @@ describe('stamina threshold per meter (SUP-3)', () => {
     const [a] = staminaReminders([g], at('2026-11-12T13:00:00+08:00'))
     const [b] = staminaReminders([g], at('2026-11-12T16:00:00+08:00'))
     expect(a.key).toBe(b.key)
+  })
+})
+
+describe('new day message (REM-6)', () => {
+  const on: ReminderSettings = { ...settings, reset_message_enabled: true }
+  const wuwa = game() // resets 04:00 UTC+8, weekly on Monday
+  const nte = game({ id: 'g2', name: 'Neverness to Everness', daily_reset_time: '05:00:00' })
+  const genshin = game({ id: 'g3', name: 'Genshin Impact' })
+  const FRI_6AM = at('2026-11-13T06:00:00+08:00')
+
+  it('is off by default', () => {
+    expect(resetMessages(settings, [wuwa], FRI_6AM)).toEqual([])
+  })
+
+  it('names the games that reset together in one message, one message per reset time, earliest first', () => {
+    const out = resetMessages(on, [wuwa, nte, genshin], FRI_6AM)
+    expect(out.map((r) => r.kind)).toEqual(['reset', 'reset'])
+    expect(out[0].text).toContain('- Wuthering Waves\n- Genshin Impact')
+    expect(out[0].text).toContain(`<t:${Math.floor(at('2026-11-13T04:00:00+08:00').getTime() / 1000)}:t>`)
+    expect(out[1].text).toContain('- Neverness to Everness')
+    expect(out[0].key).toBe(`reset:u1:${at('2026-11-13T04:00:00+08:00').toISOString()}`)
+  })
+
+  it('keeps its key all day, so it is sent once, and stops after 12 hours', () => {
+    const early = resetMessages(on, [wuwa], at('2026-11-13T04:05:00+08:00'))[0]
+    const late = resetMessages(on, [wuwa], at('2026-11-13T15:55:00+08:00'))[0]
+    expect(late.key).toBe(early.key)
+    expect(resetMessages(on, [wuwa], at('2026-11-13T16:00:00+08:00'))).toEqual([])
+  })
+
+  it('says when a new week starts too', () => {
+    const [r] = resetMessages(on, [wuwa], at('2026-11-16T05:00:00+08:00')) // Monday
+    expect(r.text).toContain('- Wuthering Waves (new week too)')
+  })
+
+  it('waits for quiet hours to end', () => {
+    const quiet: ReminderSettings = { ...on, quiet_start: '23:00:00', quiet_end: '07:00:00' }
+    expect(buildReminders(quiet, [wuwa], ticks({}), FRI_6AM).filter((r) => r.kind === 'reset')).toEqual([])
+    expect(buildReminders(quiet, [wuwa], ticks({}), at('2026-11-13T07:00:00+08:00')).filter((r) => r.kind === 'reset')).toHaveLength(1)
+  })
+})
+
+describe('mentions (REM-8)', () => {
+  it('pings only the user whose ID is set', () => {
+    expect(discordBody('Hi', '123456789012345678')).toEqual({
+      content: '<@123456789012345678> Hi',
+      allowed_mentions: { parse: [], users: ['123456789012345678'] },
+    })
+  })
+
+  it('pings no one without a valid ID', () => {
+    for (const id of [null, undefined, '', '@everyone', '12345']) {
+      expect(discordBody('Hi', id)).toEqual({ content: 'Hi', allowed_mentions: { parse: [] } })
+    }
   })
 })

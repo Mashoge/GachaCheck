@@ -1,4 +1,4 @@
-import { useCallback, useEffect, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { messageOf } from '../lib/errors'
 import { supabase } from '../lib/supabase'
@@ -140,6 +140,13 @@ export default function RemindersPage() {
                   )}
                 </SheetRow>
 
+                {/* REM-6: off by default */}
+                <SheetRow label="New day">
+                  <Setting text="A short message when a game's day resets, naming the games that reset. A reset during quiet or work hours arrives when they end.">
+                    <Switch label="New day message" on={settings.reset_message_enabled} onChange={(on) => void saveSettings({ reset_message_enabled: on })} />
+                  </Setting>
+                </SheetRow>
+
                 <SheetRow label="Quiet hours">
                   <Setting text="Stamina pings and event reminders wait until quiet hours end. If a meter would fill during them, you get one ping 30 minutes before they start instead. The evening nudge is not affected.">
                     <Switch
@@ -189,6 +196,11 @@ export default function RemindersPage() {
                       <p className="text-xs text-muted">A shift that runs past midnight counts as the day it starts on.</p>
                     </div>
                   )}
+                </SheetRow>
+
+                {/* REM-8: a mention makes Discord notify you even when the channel only notifies on mentions */}
+                <SheetRow label="Mention me">
+                  <MentionField key={settings.discord_user_id ?? ''} value={settings.discord_user_id} onSave={(id) => void saveSettings({ discord_user_id: id })} />
                 </SheetRow>
 
                 <SheetRow label="Events">
@@ -256,6 +268,56 @@ function GameSwitch({ label, name, on, onChange }: { label: string; name: string
       <span aria-hidden="true" className="gc-label">{label}</span>
       <Switch label={name} on={on} onChange={onChange} />
     </span>
+  )
+}
+
+const DISCORD_ID = /^[0-9]{17,20}$/
+
+/** REM-8: your Discord user ID. Saved when it looks right (Enter or leaving the box); empty turns mentions off.
+ * Keyed on the saved value, so a change from another device starts a fresh draft. */
+function MentionField({ value, onSave }: { value: string | null; onSave: (id: string | null) => void }) {
+  const [draft, setDraft] = useState(value ?? '')
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const save = () => {
+    const id = draft.replace(/\D/g, '') // a pasted "<@123…>" or spaces still work
+    if (id === (value ?? '')) return setProblem(null)
+    if (id && !DISCORD_ID.test(id)) return setProblem('A Discord user ID is a number of 17 to 20 digits.')
+    setProblem(null)
+    setDraft(id)
+    onSave(id || null)
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">
+        Every message @mentions you, so Discord notifies your phone even if the channel only notifies on mentions. Only you are
+        pinged. To get your ID: Discord settings → Advanced → Developer Mode on, then right-click (or long-press) your name → Copy User ID.
+      </p>
+      <form
+        className="flex flex-wrap items-center gap-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save()
+        }}
+      >
+        <label htmlFor="discord-id" className="gc-label">User ID</label>
+        <Input
+          id="discord-id"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="Off"
+          value={draft}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? 'discord-id-problem' : undefined}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={save}
+          className="w-56 max-w-full"
+        />
+        {value && <span className="gc-tag">On</span>}
+      </form>
+      {problem && <p id="discord-id-problem" className="text-xs text-urgent">{problem}</p>}
+    </div>
   )
 }
 

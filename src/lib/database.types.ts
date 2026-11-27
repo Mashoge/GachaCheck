@@ -531,6 +531,7 @@ export type Database = {
       user_settings: {
         Row: {
           created_at: string
+          discord_user_id: string | null
           event_reminder_days: number
           last_event_import_at: string | null
           last_reminder_run_at: string | null
@@ -548,6 +549,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          discord_user_id?: string | null
           event_reminder_days?: number
           last_event_import_at?: string | null
           last_reminder_run_at?: string | null
@@ -565,6 +567,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          discord_user_id?: string | null
           event_reminder_days?: number
           last_event_import_at?: string | null
           last_reminder_run_at?: string | null

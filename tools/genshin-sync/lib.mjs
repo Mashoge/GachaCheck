@@ -142,6 +142,20 @@ export function taskCommand(nodePath, scriptPath) {
   return command
 }
 
+/**
+ * PowerShell that sets the scheduled task's conditions, which schtasks can't: run on battery too (Windows
+ * otherwise starts it only on AC power and stops it when the charger comes out), catch up after sleep,
+ * never two at once, and stop a stuck run after 5 minutes.
+ */
+export function taskSettingsScript(taskName) {
+  if (!/^[\w .-]+$/.test(taskName)) throw new Error(`Unexpected task name: ${taskName}`)
+  return [
+    '$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable',
+    '-MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5);',
+    `Set-ScheduledTask -TaskName '${taskName}' -Settings $s | Out-Null`,
+  ].join(' ')
+}
+
 export function maskSecret(value) {
   const text = String(value ?? '')
   return text.length <= 8 ? '****' : `${text.slice(0, 4)}…${text.slice(-4)}`

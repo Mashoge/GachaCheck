@@ -41,6 +41,8 @@ export type ReminderSettings = {
   work_end?: string | null
   work_days?: number[] | null // days a work window starts on: 0 = Sunday ... 6 = Saturday
   event_reminder_days?: number // remind this many days before an event ends (0 = off)
+  reset_message_enabled?: boolean // REM-6: a "new day" message after each daily reset (off by default)
+  discord_user_id?: string | null // REM-8: @mention this Discord user in every message
 }
 
 export type ReminderEvent = {
@@ -55,7 +57,7 @@ export type ReminderEvent = {
 }
 
 export type Reminder = {
-  kind: 'stamina' | 'nudge' | 'event'
+  kind: 'stamina' | 'nudge' | 'event' | 'reset'
   key: string // saved in notify_log so the same reminder is never sent twice
   text: string
   eventId?: string // for kind 'event'
@@ -321,6 +323,33 @@ export function eventReminders(settings: ReminderSettings, games: ReminderGame[]
   return out
 }
 
+// ---- REM-6: an optional "new day" message after each daily reset, naming the games that reset ----
+// Games that reset at the same moment share one message. Like stamina pings it waits out quiet and work
+// hours (a 4 AM reset arrives when quiet hours end), but it is dropped once it is 12 hours old.
+
+export const RESET_MESSAGE_WINDOW_MS = 12 * HOUR
+
+export function resetMessages(settings: ReminderSettings, games: ReminderGame[], now: Date): Reminder[] {
+  if (!settings.reset_message_enabled) return []
+  const byStart = new Map<number, string[]>()
+  for (const game of games) {
+    const clock = clockOf(game)
+    const day = dailyPeriod(clock, now)
+    if (now.getTime() - day.start.getTime() >= RESET_MESSAGE_WINDOW_MS) continue
+    const newWeek = weeklyPeriod(clock, now).start.getTime() === day.start.getTime()
+    const names = byStart.get(day.start.getTime()) ?? []
+    names.push(newWeek ? `${game.name} (new week too)` : game.name)
+    byStart.set(day.start.getTime(), names)
+  }
+  return [...byStart]
+    .sort(([a], [b]) => a - b)
+    .map(([start, names]) => ({
+      kind: 'reset' as const,
+      key: `reset:${settings.user_id}:${new Date(start).toISOString()}`,
+      text: [`**New day**: dailies are open again (reset ${clockTime(new Date(start))}).`, ...names.map((n) => `- ${n}`)].join('\n'),
+    }))
+}
+
 export function buildReminders(settings: ReminderSettings, games: ReminderGame[], completions: Completions, now: Date, events: ReminderEvent[] = []): Reminder[] {
   const nudge = nudgeReminder(settings, games, completions, now, events)
   // Held reminders are not recorded as sent, so they go out once quiet or work hours are over.
@@ -330,7 +359,8 @@ export function buildReminders(settings: ReminderSettings, games: ReminderGame[]
   if (!held) for (const r of [...staminaReminders(games, now), ...earlyStaminaReminders(settings, games, now)]) byKey.set(r.key, r)
   const stamina = [...byKey.values()]
   const ending = held ? [] : eventReminders(settings, games, events, now)
-  return [...stamina, ...ending, ...(nudge ? [nudge] : [])]
+  const resets = held ? [] : resetMessages(settings, games, now)
+  return [...resets, ...stamina, ...ending, ...(nudge ? [nudge] : [])]
 }
 
 // When an event's own reminder goes out in the same run as the evening nudge, the nudge leaves that event
@@ -342,6 +372,18 @@ export function withoutRepeatedEvents(
   if (sentNow.size === 0 || !fresh.some((r) => r.kind === 'nudge')) return fresh
   const nudge = nudgeReminder(settings, games, completions, now, events.filter((e) => !sentNow.has(e.id)))
   return fresh.flatMap((r) => (r.kind !== 'nudge' ? [r] : nudge ? [{ ...r, text: nudge.text }] : []))
+}
+
+// ---- REM-8: @mention the user, so Discord notifies them even when the channel is set to mentions only ----
+
+const DISCORD_ID = /^[0-9]{17,20}$/
+
+/** The webhook body for one message. Only the user named here can be pinged: never @everyone, roles or other users. */
+export function discordBody(content: string, discordUserId?: string | null) {
+  const id = discordUserId && DISCORD_ID.test(discordUserId) ? discordUserId : null
+  return id
+    ? { content: `<@${id}> ${content}`, allowed_mentions: { parse: [], users: [id] } }
+    : { content, allowed_mentions: { parse: [] } }
 }
 
 // Discord allows 2,000 characters per message; group reminders into messages under that.

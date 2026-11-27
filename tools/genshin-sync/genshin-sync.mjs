@@ -19,7 +19,7 @@ import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import {
-  explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary, syncFromNotes, taskCommand, TASK_NAME,
+  explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary, syncFromNotes, taskCommand, taskSettingsScript, TASK_NAME,
 } from './lib.mjs'
 
 const SCRIPT = fileURLToPath(import.meta.url)
@@ -225,7 +225,15 @@ function schedule() {
   loadConfig() // set up first
   const command = taskCommand(process.execPath, SCRIPT)
   execFileSync('schtasks', ['/Create', '/F', '/SC', 'MINUTE', '/MO', '15', '/TN', TASK_NAME, '/TR', command], { stdio: 'inherit' })
-  console.log(`\nScheduled "${TASK_NAME}": every 15 minutes while you're logged in, with no window.`)
+  let onBattery = true
+  try {
+    execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', taskSettingsScript(TASK_NAME)], { stdio: 'inherit', timeout: 30_000 })
+  } catch {
+    onBattery = false
+    console.log('Could not change the task\'s power settings, so Windows runs it only while plugged in.')
+    console.log('To fix by hand: Task Scheduler → the task → Properties → Conditions → untick "Start the task only if the computer is on AC power".')
+  }
+  console.log(`\nScheduled "${TASK_NAME}": every 15 minutes while you're logged in${onBattery ? ', on battery too' : ''}, with no window.`)
   console.log('Running the first update now…')
   return run()
 }

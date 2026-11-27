@@ -7,17 +7,20 @@
 // Every call needs the header  x-cron-secret: <CRON_SECRET>.
 // Secrets (set with `supabase secrets set`, never committed): CRON_SECRET, DISCORD_WEBHOOK_URL.
 // Optional setting: APP_URL (the address of the app) adds an "Open GachaCheck" link to each message.
-// Once a day it also reads Genshin's announcement feed and adds new events (see _shared/genshinFeed.ts).
-// A dry run shows what the feed would add, without saving anything.
+// Once a day it also reads Genshin's announcement feed and adds new events (see _shared/genshinFeed.ts),
+// and deletes your pictures of events that ended over a day ago (EVT-15, _shared/eventPictures.ts).
+// A dry run shows what the feed would add and which pictures would go, without changing anything.
+// REM-8: with a Discord user ID in your settings, every message @mentions you (only you).
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import {
-  buildReminders, inQuietHours, inWorkHours, lastNudgeTime, toMessages, whatsLeft, withoutRepeatedEvents,
+  buildReminders, discordBody, inQuietHours, inWorkHours, lastNudgeTime, toMessages, whatsLeft, withoutRepeatedEvents,
   type Completions, type Reminder, type ReminderEvent, type ReminderGame, type ReminderSettings,
 } from '../_shared/reminders.ts'
 import { meterStates } from '../_shared/stamina.ts'
 import { endgameCycleUpdates, type CatalogCycle, type CycleGame } from '../_shared/endgameCycles.ts'
 import { FEED_REGIONS, feedUrl, laterEndDate, pickFeedEvents, type FeedResult } from '../_shared/genshinFeed.ts'
+import { endedPictures, type CatalogEventPicture, type OwnEventPicture } from '../_shared/eventPictures.ts'
 
 const IMPORT_EVERY_MS = 20 * 3_600_000 // about once a day; a failed read is retried on the next run
 
@@ -81,6 +84,34 @@ async function importGenshin(db: Db, userId: string, game: FeedGame, result: Fee
   return { added, stygian }
 }
 
+const PICTURE_BUCKET = 'character-art' // EVT-11: event pictures live with the character pictures
+
+// EVT-15: this user's pictures of events that ended over a day ago. With `apply`, the files are removed
+// first and then the paths cleared, so a failure never leaves a row pointing at a missing file for long
+// (and the event has ended anyway, so nothing shows it).
+async function cleanEndedPictures(db: Db, userId: string, now: Date, apply: boolean) {
+  const [ownRes, marksRes] = await Promise.all([
+    db.from('events').select('id, ends_at, picture_path').eq('user_id', userId).not('picture_path', 'is', null).lt('ends_at', now.toISOString()),
+    db.from('user_event_state').select('event_id, picture_path, catalog_events(ends_local, time_basis, utc_offset_minutes)').eq('user_id', userId).not('picture_path', 'is', null),
+  ])
+  if (ownRes.error) throw ownRes.error
+  if (marksRes.error) throw marksRes.error
+  const ended = endedPictures(ownRes.data as OwnEventPicture[], marksRes.data as unknown as CatalogEventPicture[], now)
+  if (!apply || ended.paths.length === 0) return { pictures: ended.paths.length }
+
+  const { error: removeError } = await db.storage.from(PICTURE_BUCKET).remove(ended.paths)
+  if (removeError) throw removeError
+  if (ended.ownIds.length > 0) {
+    const { error } = await db.from('events').update({ picture_path: null }).in('id', ended.ownIds)
+    if (error) throw error
+  }
+  if (ended.catalogEventIds.length > 0) {
+    const { error } = await db.from('user_event_state').update({ picture_path: null }).eq('user_id', userId).in('event_id', ended.catalogEventIds)
+    if (error) throw error
+  }
+  return { pictures: ended.paths.length }
+}
+
 const GAME_COLUMNS =
   'id, user_id, name, preset_id, server, timezone, daily_reset_time, weekly_reset_day, notify_nudge, notify_stamina, notify_events, skipped_until, ' +
   'tasks(id, title, preset_key, frequency, category, hidden, optional, archived, weekly_target, monthly_day, cycle_anchor, cycle_days, cycle_ends_at), ' +
@@ -97,11 +128,11 @@ function adminClient() {
   return createClient(url, key, { auth: { persistSession: false } })
 }
 
-async function sendToDiscord(webhook: string, content: string) {
+async function sendToDiscord(webhook: string, content: string, discordUserId?: string | null) {
   const res = await fetch(webhook, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+    body: JSON.stringify(discordBody(content, discordUserId)),
   })
   if (!res.ok) throw new Error(`Discord answered ${res.status}`)
 }
@@ -126,7 +157,7 @@ Deno.serve(async (req) => {
     const db = adminClient()
     const since = new Date(now.getTime() - 62 * 86_400_000).toISOString()
     const [settingsRes, gamesRes, completionsRes, eventsRes] = await Promise.all([
-      db.from('user_settings').select('user_id, timezone, nudge_enabled, nudge_time, quiet_start, quiet_end, work_start, work_end, work_days, event_reminder_days, last_event_import_at'),
+      db.from('user_settings').select('user_id, timezone, nudge_enabled, nudge_time, quiet_start, quiet_end, work_start, work_end, work_days, event_reminder_days, reset_message_enabled, discord_user_id, last_event_import_at'),
       db.from('games').select(GAME_COLUMNS).order('sort_order'),
       db.from('completions').select('task_id, completed_at').gte('completed_at', since),
       // user_events = each user's own events plus the shared catalog events for their games (hidden ones left out)
@@ -229,6 +260,9 @@ Deno.serve(async (req) => {
                 events: g.events.map((e) => `${e.name} (ends ${e.endsAt.toISOString()})`),
               })),
               openEvents: events.length,
+              resetMessage: settings.reset_message_enabled ?? false,
+              mentions: settings.discord_user_id ? 'on' : 'off',
+              endedPictures: await cleanEndedPictures(db, settings.user_id, now, false).catch((err) => ({ error: err instanceof Error ? err.message : String(err) })),
               genshinFeed: feed,
               endgameDates: cycleUpdates.map((u) => `${u.presetKey}: ends ${u.cycle_ends_at}${u.cycle_anchor ? ` (from ${u.cycle_anchor})` : ''}`),
             },
@@ -252,7 +286,7 @@ Deno.serve(async (req) => {
         for (const message of toMessages(withoutRepeatedEvents(fresh, settings, games, completions, now, events))) {
           try {
             // <…> keeps Discord from adding a large link preview
-            await sendToDiscord(webhook!, appUrl ? `${message.content}\n\n[Open GachaCheck](<${appUrl}>)` : message.content)
+            await sendToDiscord(webhook!, appUrl ? `${message.content}\n\n[Open GachaCheck](<${appUrl}>)` : message.content, settings.discord_user_id)
             sentCount += message.keys.length
           } catch (err) {
             // Not delivered: release the claim so the next run tries again.
@@ -262,6 +296,7 @@ Deno.serve(async (req) => {
         }
         // Genshin events, about once a day. A problem here never blocks the reminders above.
         let imported: unknown = null
+        let cleaned: unknown = null
         const lastImport = settings.last_event_import_at ? new Date(settings.last_event_import_at).getTime() : 0
         if (now.getTime() - lastImport >= IMPORT_EVERY_MS) {
           try {
@@ -274,9 +309,16 @@ Deno.serve(async (req) => {
             console.error('Genshin event import failed (will retry next run):', err)
             imported = { error: err instanceof Error ? err.message : String(err) }
           }
+          // EVT-15, on the same daily rhythm. A problem here is retried tomorrow and never blocks anything.
+          try {
+            cleaned = await cleanEndedPictures(db, settings.user_id, now, true)
+          } catch (err) {
+            console.error('Removing pictures of ended events failed (will retry tomorrow):', err)
+            cleaned = { error: err instanceof Error ? err.message : String(err) }
+          }
         }
 
-        report.push({ due: due.length, sent: sentCount, ...(imported ? { genshinImport: imported } : {}) })
+        report.push({ due: due.length, sent: sentCount, ...(imported ? { genshinImport: imported } : {}), ...(cleaned ? { endedPictures: cleaned } : {}) })
 
         // Shown on the Reminders page as "Last checked"
         const { error: stampError } = await db.from('user_settings').update({ last_reminder_run_at: now.toISOString() }).eq('user_id', settings.user_id)

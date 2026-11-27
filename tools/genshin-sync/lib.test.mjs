@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   cookieHeader, duration, dynamicSecret, explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary,
-  syncFromNotes, taskCommand, DS_SALT,
+  syncFromNotes, taskCommand, taskSettingsScript, DS_SALT,
 } from './lib.mjs'
 
 describe('serverFor', () => {
@@ -98,5 +98,14 @@ describe('setup and scheduling', () => {
     expect(taskCommand('C:\\Program Files\\nodejs\\node.exe', 'C:\\dev\\gachacheck\\tools\\genshin-sync\\genshin-sync.mjs'))
       .toBe('conhost.exe --headless "C:\\Program Files\\nodejs\\node.exe" "C:\\dev\\gachacheck\\tools\\genshin-sync\\genshin-sync.mjs" run')
     expect(() => taskCommand('C:\\node.exe', 'C:\\' + 'x'.repeat(260))).toThrow(/too long/)
+  })
+
+  it('lets the task run on battery, catch up after sleep and never overlap', () => {
+    const script = taskSettingsScript('GachaCheck Genshin sync')
+    for (const flag of ['-AllowStartIfOnBatteries', '-DontStopIfGoingOnBatteries', '-StartWhenAvailable', '-MultipleInstances IgnoreNew']) {
+      expect(script).toContain(flag)
+    }
+    expect(script).toContain("Set-ScheduledTask -TaskName 'GachaCheck Genshin sync' -Settings $s")
+    expect(() => taskSettingsScript("x'; Remove-Item C:\\")).toThrow(/Unexpected task name/)
   })
 })

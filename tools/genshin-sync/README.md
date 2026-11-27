@@ -39,7 +39,9 @@ Nothing else is sent, and it never touches the game.
    ```
 
    This adds a Windows scheduled task, "GachaCheck Genshin sync": every 15 minutes while you're logged
-   in, with no window. It also runs the first update straight away.
+   in, with no window, on battery too (it catches up after sleep, and a stuck run stops after 5 minutes).
+   It also runs the first update straight away. Set it up before Nov 26, 2026? Run `schedule` once more
+   to get the battery setting; it replaces the old task.
 
 ## Every command
 

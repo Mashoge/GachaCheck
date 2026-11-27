@@ -13,7 +13,7 @@ GachaCheck is unofficial and not affiliated with the game publishers.
 | Web app (installable PWA) | `src/` | Today, game pages, Events, Games, Reminders. Vite, React, TypeScript, Tailwind. |
 | Game presets | `src/data/presets.ts` | Servers, resets, stamina meters and tasks per game. Existing games sync when a preset version goes up. |
 | Database | `supabase/migrations/` | Supabase Postgres with row-level security: your games, tasks, ticks and settings are yours only; the official event catalog is shared and read-only. |
-| Reminders | `supabase/functions/remind/` | Called every 15 minutes; posts due reminders to Discord and adds new Genshin events from the official feed once a day. |
+| Reminders | `supabase/functions/remind/` | Called every 15 minutes; posts due reminders to Discord (with an @mention of you, if your Discord user ID is set on the Reminders page), adds new Genshin events from the official feed once a day, and deletes your pictures of events that ended over a day ago. |
 | Event catalog | `supabase/functions/ingest/` | Receives official WuWa and NTE event dates from the collector. See its [README](supabase/functions/ingest/README.md). |
 | Collector | `collector/` | Python. Reads official patch notes and sends what it finds to `ingest`. See its [README](collector/README.md). |
 
