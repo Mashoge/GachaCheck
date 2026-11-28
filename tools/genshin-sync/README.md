@@ -84,11 +84,11 @@ is right after playing, so each 15-minute run also checks which games are open o
 was open last time and isn't now, Windows shows a notification: **Played WuWa? Update Waveplates**. Click it
 (or **Update**) and GachaCheck opens with that game's Set box ready; type what the game showed.
 
-- It only looks at which programs are open (their folder names). Nothing reads or touches the games.
+- It only looks at program names and window titles, the same list the taskbar shows. It never opens the
+  games' processes, reads their memory or touches their files.
 - Check it sees your games: open WuWa, then run `node tools/genshin-sync/genshin-sync.mjs games`.
-  If it says "not open", add your game's folder name to the settings file (`genshin-sync.json` in
-  `%APPDATA%\GachaCheck`): `"gamePaths": { "wuwa": "my wuwa folder", "nte": "my nte folder" }`.
+  If it says "not open", find the game in the list it prints and put a word from it in the settings file
+  (`genshin-sync.json` in `%APPDATA%\GachaCheck`): `"gameMatch": { "wuwa": "…", "nte": "…" }`.
 - See the notification once: `node tools/genshin-sync/genshin-sync.mjs notify-test`.
 - Turn it off: `"watchGames": false` in the same file. A different GachaCheck address: `"appUrl": "https://…"`.
 - A session shorter than the gap between runs (15 minutes) can be missed.
-

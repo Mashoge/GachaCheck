@@ -11,8 +11,8 @@
 //   node tools/genshin-sync/genshin-sync.mjs notify-test  shows the "Played WuWa?" notification once
 //
 // STA-8: each run also notices when you close WuWa or NTE on this PC and asks, in a Windows notification,
-// for your Waveplates / Character Pixels (those games can't be synced). It only looks at which programs
-// are open; nothing reads or touches the games.
+// for your Waveplates / Character Pixels (those games can't be synced). It only reads program names and
+// window titles, as the taskbar shows them; it never opens the games' processes or touches their files.
 //
 // What it does: reads your Genshin Real-Time Notes from HoYoLAB (as the HoYoLAB website does), and sends
 // GachaCheck only your Resin, when it'll be full, and whether commissions are done. Your HoYoLAB cookies
@@ -158,19 +158,21 @@ async function sendToGachaCheck(config, sync) {
 }
 
 // ---------- STA-8: "Played WuWa?" ----------
-function programPaths() {
-  const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Process | ForEach-Object { $_.Path } | Where-Object { $_ }'], { encoding: 'utf8', timeout: 30_000, windowsHide: true })
+// "program name|window title" for each program with a window. Both come from Windows' own lists (the ones
+// the taskbar uses); unlike a program's file path, they don't need to open the program's process.
+function openWindows() {
+  const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', "Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.ProcessName + '|' + $_.MainWindowTitle }"], { encoding: 'utf8', timeout: 30_000, windowsHide: true })
   return out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
 }
 
 function showToast(toast) {
-  execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodeCommand(toastScript(toast))], { timeout: 30_000, windowsHide: true })
+  execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodeCommand(toastScript(toast))], { timeout: 30_000, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
 }
 
 /** Compares open games with the last run; asks about any that closed. Never stops the Genshin update. */
 function watchGames(config) {
   if (!WINDOWS || config.watchGames === false) return
-  const open = runningGames(programPaths(), config.gamePaths ?? {})
+  const open = runningGames(openWindows(), config.gameMatch ?? {})
   let before = []
   try { before = JSON.parse(readFileSync(PLAYED, 'utf8')).open ?? [] } catch { /* first run: nothing to compare */ }
   for (const id of closedGames(before, open)) {
@@ -184,14 +186,13 @@ function watchGames(config) {
 function games() {
   if (!WINDOWS) return console.log('Watching for WuWa / NTE works on Windows only.')
   const config = existsSync(CONFIG) ? loadConfig() : {}
-  const paths = programPaths()
-  const open = runningGames(paths, config.gamePaths ?? {})
+  const windows = openWindows()
+  const open = runningGames(windows, config.gameMatch ?? {})
   for (const g of WATCHED_GAMES) {
-    const folder = config.gamePaths?.[g.id] ?? g.path
-    console.log(`${g.name}: ${open.includes(g.id) ? 'open now' : 'not open'}   (looks for "${folder}" in the program's folder)`)
+    const match = config.gameMatch?.[g.id] ?? g.match
+    console.log(`${g.name}: ${open.includes(g.id) ? 'open now' : 'not open'}   (looks for "${match}" in the program name or window title)`)
   }
-  const near = paths.filter((p) => /wuthering|neverness|hotta|client-win64/i.test(p))
-  if (near.length) console.log(`\nGame-like programs running:\n  ${[...new Set(near)].join('\n  ')}`)
+  console.log(`\nPrograms with a window right now (name | title):\n  ${windows.join('\n  ')}`)
   console.log(config.watchGames === false ? '\nWatching is off (watchGames: false in the settings file).' : '\nWhen an open game closes, the next run asks for its meter.')
 }
 
@@ -247,7 +248,7 @@ Your HoYoLAB cookies. They stay on this PC and are sent only to HoYoLAB. Never p
   if (!cookies.ltuid_v2 || !cookies.ltoken_v2) throw new Error('Both ltuid_v2 and ltoken_v2 are needed.')
 
   reader?.close()
-  const config = { ...old, supabaseUrl, publishableKey, helperKey, uid, cookies } // keeps appUrl, gamePaths, watchGames
+  const config = { ...old, supabaseUrl, publishableKey, helperKey, uid, cookies } // keeps appUrl, gameMatch, watchGames
   saveConfig(config)
   console.log('\nSaved. Checking HoYoLAB…')
   const sync = await readNotes(config)

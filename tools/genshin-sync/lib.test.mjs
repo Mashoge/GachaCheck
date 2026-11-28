@@ -112,18 +112,18 @@ describe('setup and scheduling', () => {
 })
 
 describe('"Played WuWa?" (STA-8)', () => {
-  const wuwa = 'C:\\Wuthering Waves\\Wuthering Waves Game\\Client\\Binaries\\Win64\\Client-Win64-Shipping.exe'
-  const wuwaLauncher = 'C:\\Wuthering Waves\\launcher.exe'
-  const nte = 'D:\\Games\\Neverness To Everness\\HTGame.exe'
+  const wuwa = 'Client-Win64-Shipping|Wuthering Waves  '
+  const wuwaLauncher = 'launcher|Wuthering Waves'
+  const nte = 'HTGame|Neverness To Everness'
 
-  it('finds open games by their folder, not their launchers', () => {
-    expect(runningGames([wuwa, 'C:\\Windows\\explorer.exe'])).toEqual(['wuwa'])
+  it('finds open games by window title or program name, not their launchers', () => {
+    expect(runningGames([wuwa, 'explorer|File Explorer'])).toEqual(['wuwa'])
     expect(runningGames([wuwaLauncher])).toEqual([])
     expect(runningGames([nte, wuwa])).toEqual(['wuwa', 'nte'])
   })
 
-  it('uses your own folder name when set', () => {
-    expect(runningGames(['E:\\WW\\Client-Win64-Shipping.exe'], { wuwa: '\\ww\\' })).toEqual(['wuwa'])
+  it('uses your own text when set', () => {
+    expect(runningGames(['Client-Win64-Shipping|UE4 Game'], { wuwa: 'client-win64-shipping' })).toEqual(['wuwa'])
   })
 
   it('notices a game that closed since the last run', () => {

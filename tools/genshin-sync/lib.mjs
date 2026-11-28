@@ -165,29 +165,32 @@ export function maskSecret(value) {
 // WuWa and NTE can't be synced (no HoYoLAB-style service for them outside China), so GachaCheck estimates
 // from the last value you set. The best moment to set it is right after playing. Each run looks at which
 // game programs are open; when one that was open has closed, a Windows notification asks you to update the
-// meter, and opens GachaCheck with that game's Set box ready. It only looks at program paths: nothing
-// reads or touches the game.
+// meter, and opens GachaCheck with that game's Set box ready. It only looks at program names and window
+// titles (what the taskbar shows): it never opens the game's process, reads its memory or touches its files.
 
 export const DEFAULT_APP_URL = 'https://gacha-check.vercel.app'
 
 export const WATCHED_GAMES = [
-  { id: 'wuwa', name: 'Wuthering Waves', short: 'WuWa', meter: 'Waveplates', path: 'wuthering waves' },
-  { id: 'nte', name: 'Neverness to Everness', short: 'NTE', meter: 'Character Pixels', path: 'neverness' },
+  { id: 'wuwa', name: 'Wuthering Waves', short: 'WuWa', meter: 'Waveplates', match: 'wuthering waves' },
+  { id: 'nte', name: 'Neverness to Everness', short: 'NTE', meter: 'Character Pixels', match: 'neverness' },
 ]
 
 // Launchers and helpers stay open without playing, so they don't count
 const NOT_THE_GAME = /launcher|unins|crash|report|updat|setup|helper/i
 
-/** Which watched games are open, from the paths of running programs. `paths` in config can replace a game's folder name. */
-export function runningGames(programPaths, overrides = {}, games = WATCHED_GAMES) {
+/**
+ * Which watched games are open. `windows` are "program name|window title" lines, as Windows lists them for the
+ * taskbar. A game counts when its name or title holds the game's text (`gameMatch` in config can replace it).
+ */
+export function runningGames(windows, overrides = {}, games = WATCHED_GAMES) {
   const open = new Set()
-  for (const full of programPaths) {
-    const lower = String(full).toLowerCase()
-    const file = lower.split(/[\\/]/).pop() ?? ''
-    if (NOT_THE_GAME.test(file)) continue
+  for (const line of windows) {
+    const [program = '', title = ''] = String(line).split('|')
+    if (NOT_THE_GAME.test(program) || NOT_THE_GAME.test(title)) continue
+    const text = `${program} ${title}`.toLowerCase()
     for (const g of games) {
-      const folder = String(overrides[g.id] ?? g.path).toLowerCase()
-      if (folder && lower.includes(folder)) open.add(g.id)
+      const match = String(overrides[g.id] ?? g.match).toLowerCase()
+      if (match && text.includes(match)) open.add(g.id)
     }
   }
   return games.filter((g) => open.has(g.id)).map((g) => g.id)
@@ -221,6 +224,7 @@ export function toastScript({ title, body, url }) {
   const quoted = `'${xml.replace(/'/g, "''")}'` // a PowerShell single-quoted string
   return [
     "$ErrorActionPreference = 'Stop'",
+    "$ProgressPreference = 'SilentlyContinue'", // no "Preparing modules" noise in the terminal
     '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null',
     '[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null',
     '$xml = New-Object Windows.Data.Xml.Dom.XmlDocument',
