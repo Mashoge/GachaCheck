@@ -19,6 +19,7 @@ export interface PresetMeter {
   minutesPerPoint: number
   fillsWhenFullOf?: string // key of the meter that must be full first
   estimated?: boolean      // cap or refill rate not confirmed yet; the app labels it "estimated"
+  spend?: number[]         // STA-7: the game's usual costs, for the one-tap "spent" buttons (default 20/40/60)
 }
 
 export interface PresetTask {
@@ -126,7 +127,8 @@ export const PRESETS: GamePreset[] = [
       { id: 'sea', label: 'SEA (UTC+8)', timezone: UTC_PLUS_8 },
     ],
     meters: [
-      { key: 'waveplates', name: 'Waveplates', cap: 240, minutesPerPoint: 6 },
+      // WuWa's Waveplate costs are 40, 60, 80 and 120; nothing costs 20 (seen in play, Nov 29, 2026)
+      { key: 'waveplates', name: 'Waveplates', cap: 240, minutesPerPoint: 6, spend: [40, 60, 80, 120] },
       { key: 'crystals', name: 'Waveplate Crystals', cap: 480, minutesPerPoint: 12, fillsWhenFullOf: 'waveplates' },
     ],
     tasks: [
@@ -168,7 +170,8 @@ export const PRESETS: GamePreset[] = [
     // Cap seen in game on Nov 9 and Nov 18 (360/360, the highest cap; it starts at 240 and grows with
     // progress). Refill rate of 1 per 6 minutes from GameWith and Gaming ProMax (Nov 18).
     // City Stamina is not a meter: it refills to full once a week, so it is the weekly task below.
-    meters: [{ key: 'pixels', name: 'Character Pixels', cap: 360, minutesPerPoint: 6 }],
+    // NTE's Pixel costs are 40, 60 and 80 (seen in play, Nov 29, 2026)
+    meters: [{ key: 'pixels', name: 'Character Pixels', cap: 360, minutesPerPoint: 6, spend: [40, 60, 80] }],
     tasks: [
       daily('commissions', 'Daily commissions (Exploration Guide)'),
       daily('spend-pixels', 'Spend Character Pixels', { meter: 'pixels' }),
@@ -190,6 +193,15 @@ export const PRESETS: GamePreset[] = [
     ],
   },
 ]
+
+export const DEFAULT_SPENDS = [20, 40, 60]
+
+/** The one-tap "spent" amounts for a meter: its own saved list, else its game's usual costs, else 20/40/60. */
+export function spendButtons(row: { spend_presets?: number[] | null; preset_key?: string | null }): number[] {
+  if (row.spend_presets && row.spend_presets.length > 0) return row.spend_presets
+  const fromPreset = row.preset_key ? PRESETS.flatMap((p) => p.meters).find((m) => m.key === row.preset_key)?.spend : undefined
+  return fromPreset ?? DEFAULT_SPENDS
+}
 
 export function findPreset(id: string | null | undefined) {
   return PRESETS.find((p) => p.id === id)

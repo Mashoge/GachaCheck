@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { overCapBy, type MeterRow, type MeterState } from '../../lib/stamina'
+import { spendButtons } from '../../data/presets'
 import { zonedTime } from '../../lib/time'
 import type { Task } from '../../lib/today'
 import { Button, Input, MoonIcon, SunIcon } from '../../components/ui'
@@ -220,7 +221,7 @@ export function CountedRow({ task, progress, onAdd, onUndo, skip }: { task: Task
 export function MeterCard({ state, row, sub, estimated, onSet }: { state: MeterState; row: MeterRow & { preset_key?: string | null }; sub: string; estimated: boolean; onSet: (value: number) => void }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
-  const spends = row.spend_presets && row.spend_presets.length > 0 ? row.spend_presets : [20, 40, 60]
+  const spends = spendButtons(row)
   const pct = Math.min(100, Math.round((state.value / state.cap) * 100))
 
   const save = () => {

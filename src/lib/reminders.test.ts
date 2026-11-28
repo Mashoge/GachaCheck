@@ -561,3 +561,18 @@ describe('mentions (REM-8)', () => {
     }
   })
 })
+
+describe('estimated meters in pings', () => {
+  it('says "should be" and when it was last set, for an old value', () => {
+    const g = game({ stamina_meters: [{ id: 'm1', name: 'Waveplates', cap: 240, minutes_per_point: 6, fills_when_full_of: null, current_value: 240, value_recorded_at: '2026-11-11T12:00:00+08:00' }] })
+    const [r] = staminaReminders([g], NINE_PM)
+    expect(r.text).toContain('Waveplates should be full (240/240).')
+    expect(r.text).toContain(`Estimate: last set <t:${Math.floor(new Date('2026-11-11T12:00:00+08:00').getTime() / 1000)}:R>`)
+  })
+
+  it('stays plain for a fresh value', () => {
+    const g = game({ stamina_meters: [{ id: 'm1', name: 'Waveplates', cap: 240, minutes_per_point: 6, fills_when_full_of: null, current_value: 240, value_recorded_at: '2026-11-12T20:30:00+08:00' }] })
+    const [r] = staminaReminders([g], NINE_PM)
+    expect(r.text).toBe('**Wuthering Waves**: Waveplates are full (240/240).')
+  })
+})

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import SpendPrompt from '../components/SpendPrompt'
 import { MeterQuick } from '../components/MeterQuick'
+import { DEFAULT_SPENDS, spendButtons } from '../data/presets'
 import { Button, Card, CheckIcon, Loading, Notice, PageTitle, TagLegend } from '../components/ui'
 import { buildToday, clockOf, dailiesLeft, leftByReset, useTodayData } from '../lib/today'
 import { dailyPeriod, formatClock, formatDuration } from '../lib/time'
@@ -22,7 +23,6 @@ const DOT: Record<string, string> = { genshin: 'bg-game-genshin', wuwa: 'bg-game
 const dot = (presetId: string) => DOT[presetId] ?? 'bg-muted'
 // STA-7: how long a spend from a Today card can be undone
 const UNDO_MS = 8000
-const DEFAULT_SPENDS = [20, 40, 60]
 
 export default function TodayPage() {
   const { data, error, loading, addCompletion, removeCompletions, setMeterValue, setSkipped } = useTodayData()
@@ -236,7 +236,8 @@ export default function TodayPage() {
                 const meterActions = card.meter ? (
                   <MeterQuick
                     meter={card.meter}
-                    spends={row?.spend_presets?.length ? row.spend_presets : DEFAULT_SPENDS}
+                    spends={row ? spendButtons(row) : DEFAULT_SPENDS}
+                    now={now}
                     undo={spent[card.id]?.amount ?? null}
                     onSpend={(n) => spend(card.id, n)}
                     onSet={() => setSetting(card.id)}

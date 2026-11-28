@@ -22,6 +22,7 @@ export type MeterState = {
   isOverflow: boolean
   fullAt: Date | null // when it reaches cap (null if full, or if it depends on a parent that isn't full yet)
   nextPointAt: Date | null
+  recordedAt?: Date // when the value was last entered or synced (for an overflow meter: its main meter's)
 }
 
 const MIN = 60_000
@@ -52,7 +53,7 @@ export function meterStates(meters: MeterRow[], nowDate: Date): MeterState[] {
     const parent = m.fills_when_full_of ? byId.get(m.fills_when_full_of) : undefined
     if (!parent) {
       const s = plain(m, now)
-      return { id: m.id, name: m.name, cap: m.cap, value: s.value, full: s.full, isOverflow: false, fullAt: s.fullAt, nextPointAt: s.nextPointAt }
+      return { id: m.id, name: m.name, cap: m.cap, value: s.value, full: s.full, isOverflow: false, fullAt: s.fullAt, nextPointAt: s.nextPointAt, recordedAt: new Date(m.value_recorded_at) }
     }
 
     const p = plain(parent, now)
@@ -67,8 +68,22 @@ export function meterStates(meters: MeterRow[], nowDate: Date): MeterState[] {
       id: m.id, name: m.name, cap: m.cap, value, full, isOverflow: true,
       fullAt: full || fillFrom === null ? null : new Date(fillFrom + (m.cap - base) * step),
       nextPointAt: full || fillFrom === null ? null : new Date(fillFrom + (gained + 1) * step),
+      recordedAt: new Date(Math.min(recorded, new Date(parent.value_recorded_at).getTime())),
     }
   })
+}
+
+// ---- When a meter's number is only an estimate ----
+// A meter counts up from the last value entered (or synced). Genshin's helper syncs Resin every 15 minutes;
+// WuWa and NTE have no sync, so after a while the number is a guess: if you played since, it is wrong.
+// Past this age the app says so ("should be full", "last set 1d 4h ago") instead of sounding certain.
+export const STALE_AFTER_MS = 12 * 60 * MIN
+
+/** How long ago the value was last set, if that is long enough ago to treat the number as an estimate. */
+export function staleFor(meter: { recordedAt?: Date }, now: Date): number | null {
+  if (!meter.recordedAt) return null
+  const age = now.getTime() - meter.recordedAt.getTime()
+  return age >= STALE_AFTER_MS ? age : null
 }
 
 // ---- SUP-3: when a meter counts as "nearly full" (Discord ping and Today's Needs attention) ----

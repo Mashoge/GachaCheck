@@ -1,7 +1,7 @@
 // Decides which Discord reminders are due. Pure logic: no database or network here,
 // so it can be unit-tested. The "remind" function loads the rows and sends the result.
 
-import { meterStates, pingThreshold, type MeterRow } from './stamina.ts'
+import { meterStates, pingThreshold, staleFor, type MeterRow } from './stamina.ts'
 import { isTaskSkipped, progress } from './progress.ts'
 import { dailyPeriod, weeklyPeriod, type ResetClock, type TaskRule } from './time.ts'
 
@@ -75,6 +75,13 @@ export const ENDGAME_HORIZON_MS = 24 * HOUR
 // Discord shows these in the reader's own timezone.
 const unix = (d: Date) => Math.floor(d.getTime() / 1000)
 const relative = (d: Date) => `<t:${unix(d)}:R>` // "in 2 hours"
+
+/** For an estimated meter: when it was last set, and how to fix it. Empty while the number is fresh. */
+function estimateNote(m: { recordedAt?: Date }, now: Date) {
+  return staleFor(m, now) !== null && m.recordedAt
+    ? ` Estimate: last set ${relative(m.recordedAt)}; tap Set in GachaCheck if you've played.`
+    : ''
+}
 const clockTime = (d: Date) => `<t:${unix(d)}:t>` // "9:16 PM"
 
 const clockOf = (g: ReminderGame): ResetClock => ({
@@ -155,9 +162,11 @@ export function staminaReminders(games: ReminderGame[], now: Date): Reminder[] {
       const row = game.stamina_meters.find((r) => r.id === m.id)!
       if (!m.full && m.value < pingThreshold(row)) continue
       const be = m.name.endsWith('s') ? 'are' : 'is'
-      const text = m.full || !m.fullAt
-        ? `**${game.name}**: ${m.name} ${be} full (${m.value}/${m.cap}).`
-        : `**${game.name}**: ${m.name} ${be} at ${m.value}/${m.cap}, full ${relative(m.fullAt)} (${clockTime(m.fullAt)}).`
+      // An old value (no sync for WuWa/NTE) is only an estimate, so the ping says so rather than sounding certain
+      const guess = staleFor(m, now) !== null
+      const text = (m.full || !m.fullAt
+        ? `**${game.name}**: ${m.name} ${guess ? 'should be' : be} full (${m.value}/${m.cap}).`
+        : `**${game.name}**: ${m.name} ${guess ? 'should be' : be} at ${m.value}/${m.cap}, full ${relative(m.fullAt)} (${clockTime(m.fullAt)}).`) + estimateNote(m, now)
       // The key changes whenever a new value is entered, so each fill-up pings once.
       out.push({ kind: 'stamina', key: `stamina:${m.id}:${new Date(row.value_recorded_at).toISOString()}`, text })
     }
@@ -188,7 +197,7 @@ export function earlyStaminaReminders(settings: ReminderSettings, games: Reminde
         kind: 'stamina',
         // The same key as the ordinary ping: one ping per fill-up, just sent before the window instead of after it
         key: `stamina:${m.id}:${new Date(row.value_recorded_at).toISOString()}`,
-        text: `**${game.name}**: ${m.name} ${be} at ${m.value}/${m.cap} and will be full at ${clockTime(m.fullAt)}, during your ${label}. Spend some now if you can.`,
+        text: `**${game.name}**: ${m.name} ${staleFor(m, now) !== null ? 'should be' : be} at ${m.value}/${m.cap} and will be full at ${clockTime(m.fullAt)}, during your ${label}. Spend some now if you can.${estimateNote(m, now)}`,
       })
     }
   }

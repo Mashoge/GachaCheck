@@ -122,4 +122,34 @@ describe('Right now headline', () => {
     )!
     expect(r).toEqual({ tone: 'urgent', text: '3 meters are full', detail: 'Genshin Resin, WuWa Waveplates, NTE Character Pixels · nothing else is close' })
   })
+
+  describe('estimated meters (no sync for WuWa and NTE)', () => {
+    const old = (name: string, fullAtMin: number | null, full: boolean, hoursAgo: number) =>
+      ({ ...meter(name, fullAtMin, full), recordedAt: new Date(NOW.getTime() - hoursAgo * 3_600_000) })
+
+    it('says "should be full" and when it was last set', () => {
+      const r = rightNow([wuwa({ meter: old('Waveplates', null, true, 28) })], [item('wuwa', 'Wuthering Waves', 'full', 0, { subject: 'Waveplates' })], NOW)
+      expect(r).toEqual({ tone: 'urgent', text: 'Waveplates should be full', detail: 'Wuthering Waves · estimate, last set 1d 4h ago · nothing else is close' })
+    })
+
+    it('stays sure about a fresh value, like synced Resin', () => {
+      const r = rightNow([genshin({ meter: old('Resin', null, true, 0.2) })], [item('genshin', 'Genshin Impact', 'full', 0, { subject: 'Resin' })], NOW)!
+      expect(r.text).toBe('Resin is full')
+    })
+
+    it('hedges a cap that is close', () => {
+      const r = rightNow([card('nte', 'Neverness to Everness', { meter: old('Character Pixels', 20, false, 13) })], [], NOW)!
+      expect(r.text).toBe('Character Pixels should cap in 20m')
+    })
+
+    it('names the estimated games when several meters lead together', () => {
+      const r = rightNow(
+        [genshin({ meter: old('Resin', null, true, 0.1) }), wuwa({ meter: old('Waveplates', null, true, 30) })],
+        [item('genshin', 'Genshin Impact', 'full', 0, { subject: 'Resin' }), item('wuwa', 'Wuthering Waves', 'full', 0, { subject: 'Waveplates' })],
+        NOW,
+      )!
+      expect(r.text).toBe('Resin and Waveplates are full')
+      expect(r.detail).toBe('Genshin · WuWa · WuWa estimated · nothing else is close')
+    })
+  })
 })

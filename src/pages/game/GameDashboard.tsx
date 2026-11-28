@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import SpendPrompt from '../../components/SpendPrompt'
 import { findPreset, findServer } from '../../data/presets'
-import { meterStates } from '../../lib/stamina'
+import { meterStates, staleFor } from '../../lib/stamina'
 import { dailyPeriod, formatDuration, formatWhen, weeklyPeriod } from '../../lib/time'
 import { clockOf, dailiesLeft, isSkippedNow, isTaskSkipped, isVisible, periodCompletionIds, taskProgress, type Task, type TodayData } from '../../lib/today'
 import { useBulkUndo } from '../../components/bulkUndo/useBulkUndo'
@@ -169,10 +169,13 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
                 : m.fullAt
                   ? `+1 in ${formatDuration(m.nextPointAt!.getTime() - now.getTime())} · full ${formatWhen(m.fullAt, now)}`
                   : `Fills while ${parent?.name ?? 'the main meter'} is full`
+              // WuWa and NTE have no sync: an old value is only an estimate, so say when it was set
+              const age = m.isOverflow ? null : staleFor(m, now)
+              const shown = age !== null ? `${sub} · estimate, set ${formatDuration(age)} ago` : sub
               const estimated = !!preset?.meters.find((pm) => pm.key === row.preset_key)?.estimated
               return (
                 <div key={m.id} className="py-3.5 first:pt-3 last:pb-4">
-                  <MeterCard state={m} row={row} sub={sub} estimated={estimated} onSet={(v) => onSetMeter(m.id, v)} />
+                  <MeterCard state={m} row={row} sub={shown} estimated={estimated} onSet={(v) => onSetMeter(m.id, v)} />
                 </div>
               )
             })}
