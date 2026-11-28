@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import SpendPrompt from '../components/SpendPrompt'
 import { MeterQuick } from '../components/MeterQuick'
 import { DEFAULT_SPENDS, spendButtons } from '../data/presets'
@@ -107,6 +107,21 @@ export default function TodayPage() {
 
   const progress = today?.dailyProgress
   const headline = today ? rightNow(today.cards, today.attention, now) : null
+
+  // From the PC helper's "Played WuWa?" notification: /?set=wuwa opens that game's Set box once the data is in
+  // (the box focuses itself, which scrolls it into view); the link is then tidied away
+  const [params, setParams] = useSearchParams()
+  const setFor = params.get('set')
+  const [handledSet, setHandledSet] = useState<string | null>(null)
+  if (setFor && today && handledSet !== setFor) {
+    setHandledSet(setFor)
+    const card = today.cards.find((c) => c.presetId === setFor && c.meter)
+    if (card) setSetting(card.id)
+  }
+  useEffect(() => {
+    if (!setFor || handledSet !== setFor) return
+    setParams((p) => { p.delete('set'); return p }, { replace: true })
+  }, [setFor, handledSet, setParams])
   const leftOverall = progress ? progress.total - progress.done : 0
   // What's left, split by when it resets: games can reset at different hours (NTE an hour after
   // Genshin and WuWa in Asia), so one "next reset" would only be true for some of them

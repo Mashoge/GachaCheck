@@ -7,6 +7,12 @@
 //   node tools/genshin-sync/genshin-sync.mjs schedule     updates every 15 minutes in the background (Windows)
 //   node tools/genshin-sync/genshin-sync.mjs unschedule   stops the background updates
 //   node tools/genshin-sync/genshin-sync.mjs status       where things are saved, and the last few updates
+//   node tools/genshin-sync/genshin-sync.mjs games        which of WuWa / NTE it sees open right now (STA-8)
+//   node tools/genshin-sync/genshin-sync.mjs notify-test  shows the "Played WuWa?" notification once
+//
+// STA-8: each run also notices when you close WuWa or NTE on this PC and asks, in a Windows notification,
+// for your Waveplates / Character Pixels (those games can't be synced). It only looks at which programs
+// are open; nothing reads or touches the games.
 //
 // What it does: reads your Genshin Real-Time Notes from HoYoLAB (as the HoYoLAB website does), and sends
 // GachaCheck only your Resin, when it'll be full, and whether commissions are done. Your HoYoLAB cookies
@@ -20,6 +26,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import {
   explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary, syncFromNotes, taskCommand, taskSettingsScript, TASK_NAME,
+  closedGames, DEFAULT_APP_URL, encodeCommand, playedToast, runningGames, WATCHED_GAMES, toastScript,
 } from './lib.mjs'
 
 const SCRIPT = fileURLToPath(import.meta.url)
@@ -28,6 +35,7 @@ const WINDOWS = platform() === 'win32'
 const HOME = WINDOWS && process.env.APPDATA ? join(process.env.APPDATA, 'GachaCheck') : join(homedir(), '.config', 'gachacheck')
 const CONFIG = join(HOME, 'genshin-sync.json')
 const LOG = join(HOME, 'genshin-sync.log')
+const PLAYED = join(HOME, 'played.json') // STA-8: which games were open at the last run
 const KEEP_LOG_LINES = 300
 
 // ---------- saved settings ----------
@@ -149,6 +157,51 @@ async function sendToGachaCheck(config, sync) {
   return body
 }
 
+// ---------- STA-8: "Played WuWa?" ----------
+function programPaths() {
+  const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Process | ForEach-Object { $_.Path } | Where-Object { $_ }'], { encoding: 'utf8', timeout: 30_000, windowsHide: true })
+  return out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+}
+
+function showToast(toast) {
+  execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodeCommand(toastScript(toast))], { timeout: 30_000, windowsHide: true })
+}
+
+/** Compares open games with the last run; asks about any that closed. Never stops the Genshin update. */
+function watchGames(config) {
+  if (!WINDOWS || config.watchGames === false) return
+  const open = runningGames(programPaths(), config.gamePaths ?? {})
+  let before = []
+  try { before = JSON.parse(readFileSync(PLAYED, 'utf8')).open ?? [] } catch { /* first run: nothing to compare */ }
+  for (const id of closedGames(before, open)) {
+    showToast(playedToast(id, config.appUrl ?? DEFAULT_APP_URL))
+    log(`PLAYED  ${WATCHED_GAMES.find((g) => g.id === id)?.name} closed: asked for its meter`)
+  }
+  mkdirSync(HOME, { recursive: true })
+  writeFileSync(PLAYED, JSON.stringify({ open, at: new Date().toISOString() }))
+}
+
+function games() {
+  if (!WINDOWS) return console.log('Watching for WuWa / NTE works on Windows only.')
+  const config = existsSync(CONFIG) ? loadConfig() : {}
+  const paths = programPaths()
+  const open = runningGames(paths, config.gamePaths ?? {})
+  for (const g of WATCHED_GAMES) {
+    const folder = config.gamePaths?.[g.id] ?? g.path
+    console.log(`${g.name}: ${open.includes(g.id) ? 'open now' : 'not open'}   (looks for "${folder}" in the program's folder)`)
+  }
+  const near = paths.filter((p) => /wuthering|neverness|hotta|client-win64/i.test(p))
+  if (near.length) console.log(`\nGame-like programs running:\n  ${[...new Set(near)].join('\n  ')}`)
+  console.log(config.watchGames === false ? '\nWatching is off (watchGames: false in the settings file).' : '\nWhen an open game closes, the next run asks for its meter.')
+}
+
+function notifyTest() {
+  if (!WINDOWS) return console.log('Notifications are Windows-only.')
+  const config = existsSync(CONFIG) ? loadConfig() : {}
+  showToast(playedToast('wuwa', config.appUrl ?? DEFAULT_APP_URL))
+  console.log('Shown. Click "Update" to check it opens GachaCheck with the WuWa Set box.')
+}
+
 // ---------- commands ----------
 async function setup() {
   console.log('GachaCheck Genshin sync: setup')
@@ -194,7 +247,7 @@ Your HoYoLAB cookies. They stay on this PC and are sent only to HoYoLAB. Never p
   if (!cookies.ltuid_v2 || !cookies.ltoken_v2) throw new Error('Both ltuid_v2 and ltoken_v2 are needed.')
 
   reader?.close()
-  const config = { supabaseUrl, publishableKey, helperKey, uid, cookies }
+  const config = { ...old, supabaseUrl, publishableKey, helperKey, uid, cookies } // keeps appUrl, gamePaths, watchGames
   saveConfig(config)
   console.log('\nSaved. Checking HoYoLAB…')
   const sync = await readNotes(config)
@@ -211,6 +264,11 @@ async function test() {
 
 async function run() {
   const config = loadConfig()
+  try {
+    watchGames(config)
+  } catch (e) {
+    log(`WARN  watching for WuWa/NTE: ${e instanceof Error ? e.message : e}`)
+  }
   const sync = await readNotes(config)
   const result = await sendToGachaCheck(config, sync)
   console.log(log(`OK  ${summary(sync, result)}`))
@@ -262,10 +320,10 @@ function status() {
   if (existsSync(LOG)) console.log(readFileSync(LOG, 'utf8').trim().split('\n').slice(-8).join('\n'))
 }
 
-const commands = { setup, test, run, schedule, unschedule, status }
+const commands = { setup, test, run, schedule, unschedule, status, games, 'notify-test': notifyTest }
 const name = process.argv[2]
 if (!commands[name]) {
-  console.log('Usage: node tools/genshin-sync/genshin-sync.mjs <setup | test | run | schedule | unschedule | status>')
+  console.log('Usage: node tools/genshin-sync/genshin-sync.mjs <setup | test | run | schedule | unschedule | status | games | notify-test>')
   process.exit(name ? 1 : 0)
 }
 try {

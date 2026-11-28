@@ -76,3 +76,19 @@ The helper says what to do, in the console and in the log:
 1. `node tools/genshin-sync/genshin-sync.mjs unschedule`
 2. Cancel the key on the Games page.
 3. Delete `%APPDATA%\GachaCheck\genshin-sync.json` (it holds your HoYoLAB cookies).
+
+## "Played WuWa?" (WuWa and NTE)
+
+WuWa and NTE can't be synced, so GachaCheck counts up from the last value you set. The best time to set it
+is right after playing, so each 15-minute run also checks which games are open on this PC. When WuWa or NTE
+was open last time and isn't now, Windows shows a notification: **Played WuWa? Update Waveplates**. Click it
+(or **Update**) and GachaCheck opens with that game's Set box ready; type what the game showed.
+
+- It only looks at which programs are open (their folder names). Nothing reads or touches the games.
+- Check it sees your games: open WuWa, then run `node tools/genshin-sync/genshin-sync.mjs games`.
+  If it says "not open", add your game's folder name to the settings file (`genshin-sync.json` in
+  `%APPDATA%\GachaCheck`): `"gamePaths": { "wuwa": "my wuwa folder", "nte": "my nte folder" }`.
+- See the notification once: `node tools/genshin-sync/genshin-sync.mjs notify-test`.
+- Turn it off: `"watchGames": false` in the same file. A different GachaCheck address: `"appUrl": "https://…"`.
+- A session shorter than the gap between runs (15 minutes) can be missed.
+

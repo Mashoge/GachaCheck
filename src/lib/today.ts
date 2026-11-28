@@ -385,13 +385,16 @@ export function buildToday(data: TodayData, now: Date) {
     const meterSoon = !!main && !main.full && !!mainRow && main.value >= pingThreshold(mainRow)
     for (const m of meters) {
       const threshold = pingThreshold(game.stamina_meters.find((r) => r.id === m.id) ?? m)
+      // An overflow meter (Waveplate Crystals) full while its main meter is full too: one line, not two
+      if (m.full && m.isOverflow && main?.full) continue
       if (m.full) {
         // Above the cap after a refill is allowed (STA-1), and said so, since it isn't the same as just full
         const over = overCapBy(m)
         const state = over > 0 ? `above cap (+${over})` : 'full'
         // An old value (no sync for WuWa/NTE) is only an estimate
         const be = staleFor(m, now) !== null ? 'should be' : m.name.endsWith('s') ? 'are' : 'is'
-        attention.push({ key: m.id, presetId, gameName: game.name, title: `${m.name} ${be} ${state}`, at: now, urgent: true, kind: 'full', subject: m.name })
+        const alsoFull = !m.isOverflow ? meters.find((o) => o.isOverflow && o.full) : undefined
+        attention.push({ key: m.id, presetId, gameName: game.name, title: `${m.name} ${be} ${state}${alsoFull ? ` · ${alsoFull.name} too` : ''}`, at: now, urgent: true, kind: 'full', subject: m.name })
       } else if (m.value >= threshold && m.fullAt && m.fullAt.getTime() <= horizon) {
         attention.push({ key: m.id, presetId, gameName: game.name, title: `${m.name} caps at ${formatWhen(m.fullAt, now)}`, at: m.fullAt, urgent: false, kind: 'meter', subject: m.name })
       }

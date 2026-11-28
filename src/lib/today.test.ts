@@ -259,3 +259,23 @@ describe('skipping one task (SUP-5)', () => {
     expect(buildToday(data([mode]), now).attention.map((a) => a.kind)).not.toContain('endgame')
   })
 })
+
+describe('Waveplate Crystals in Needs attention', () => {
+  const wuwa = (crystals: number) => ({
+    ...game('wuwa', []),
+    stamina_meters: [
+      { id: 'wp', name: 'Waveplates', cap: 240, minutes_per_point: 6, fills_when_full_of: null, current_value: 240, value_recorded_at: '2026-11-16T10:00:00+08:00' },
+      { id: 'cr', name: 'Waveplate Crystals', cap: 480, minutes_per_point: 12, fills_when_full_of: 'wp', current_value: crystals, value_recorded_at: '2026-11-16T10:00:00+08:00' },
+    ],
+  }) as unknown as Game
+  const titles = (crystals: number) =>
+    buildToday({ games: [wuwa(crystals)], completions: new Map(), events: [] }, now).attention.filter((a) => a.kind === 'full').map((a) => a.title)
+
+  it('folds full Crystals into the Waveplates line', () => {
+    expect(titles(480)).toEqual(['Waveplates are full · Waveplate Crystals too'])
+  })
+
+  it('keeps one plain line while Crystals are still filling', () => {
+    expect(titles(100)).toEqual(['Waveplates are full'])
+  })
+})

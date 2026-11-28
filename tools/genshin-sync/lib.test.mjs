@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   cookieHeader, duration, dynamicSecret, explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary,
   syncFromNotes, taskCommand, taskSettingsScript, DS_SALT,
+  closedGames, encodeCommand, playedToast, runningGames, toastScript,
 } from './lib.mjs'
 
 describe('serverFor', () => {
@@ -107,5 +108,39 @@ describe('setup and scheduling', () => {
     }
     expect(script).toContain("Set-ScheduledTask -TaskName 'GachaCheck Genshin sync' -Settings $s")
     expect(() => taskSettingsScript("x'; Remove-Item C:\\")).toThrow(/Unexpected task name/)
+  })
+})
+
+describe('"Played WuWa?" (STA-8)', () => {
+  const wuwa = 'C:\\Wuthering Waves\\Wuthering Waves Game\\Client\\Binaries\\Win64\\Client-Win64-Shipping.exe'
+  const wuwaLauncher = 'C:\\Wuthering Waves\\launcher.exe'
+  const nte = 'D:\\Games\\Neverness To Everness\\HTGame.exe'
+
+  it('finds open games by their folder, not their launchers', () => {
+    expect(runningGames([wuwa, 'C:\\Windows\\explorer.exe'])).toEqual(['wuwa'])
+    expect(runningGames([wuwaLauncher])).toEqual([])
+    expect(runningGames([nte, wuwa])).toEqual(['wuwa', 'nte'])
+  })
+
+  it('uses your own folder name when set', () => {
+    expect(runningGames(['E:\\WW\\Client-Win64-Shipping.exe'], { wuwa: '\\ww\\' })).toEqual(['wuwa'])
+  })
+
+  it('notices a game that closed since the last run', () => {
+    expect(closedGames(['wuwa', 'nte'], ['nte'])).toEqual(['wuwa'])
+    expect(closedGames(undefined, [])).toEqual([])
+  })
+
+  it('builds a notification that opens the Set box', () => {
+    const t = playedToast('nte', 'https://gacha-check.vercel.app/')
+    expect(t).toEqual({
+      title: 'Played NTE? Update Character Pixels',
+      body: "Enter what Neverness to Everness shows now, so GachaCheck's estimate stays right.",
+      url: 'https://gacha-check.vercel.app/?set=nte',
+    })
+    const script = toastScript(t)
+    expect(script).toContain('launch="https://gacha-check.vercel.app/?set=nte"')
+    expect(script).toContain("GachaCheck''s estimate") // the apostrophe is escaped for PowerShell
+    expect(Buffer.from(encodeCommand('hi'), 'base64').toString('utf16le')).toBe('hi')
   })
 })

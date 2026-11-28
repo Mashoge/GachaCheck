@@ -160,3 +160,77 @@ export function maskSecret(value) {
   const text = String(value ?? '')
   return text.length <= 8 ? '****' : `${text.slice(0, 4)}…${text.slice(-4)}`
 }
+
+// ---------- STA-8: "Played WuWa?" after you close WuWa or NTE on this PC ----------
+// WuWa and NTE can't be synced (no HoYoLAB-style service for them outside China), so GachaCheck estimates
+// from the last value you set. The best moment to set it is right after playing. Each run looks at which
+// game programs are open; when one that was open has closed, a Windows notification asks you to update the
+// meter, and opens GachaCheck with that game's Set box ready. It only looks at program paths: nothing
+// reads or touches the game.
+
+export const DEFAULT_APP_URL = 'https://gacha-check.vercel.app'
+
+export const WATCHED_GAMES = [
+  { id: 'wuwa', name: 'Wuthering Waves', short: 'WuWa', meter: 'Waveplates', path: 'wuthering waves' },
+  { id: 'nte', name: 'Neverness to Everness', short: 'NTE', meter: 'Character Pixels', path: 'neverness' },
+]
+
+// Launchers and helpers stay open without playing, so they don't count
+const NOT_THE_GAME = /launcher|unins|crash|report|updat|setup|helper/i
+
+/** Which watched games are open, from the paths of running programs. `paths` in config can replace a game's folder name. */
+export function runningGames(programPaths, overrides = {}, games = WATCHED_GAMES) {
+  const open = new Set()
+  for (const full of programPaths) {
+    const lower = String(full).toLowerCase()
+    const file = lower.split(/[\\/]/).pop() ?? ''
+    if (NOT_THE_GAME.test(file)) continue
+    for (const g of games) {
+      const folder = String(overrides[g.id] ?? g.path).toLowerCase()
+      if (folder && lower.includes(folder)) open.add(g.id)
+    }
+  }
+  return games.filter((g) => open.has(g.id)).map((g) => g.id)
+}
+
+/** Games that were open last time and aren't now. */
+export function closedGames(before, now) {
+  return (before ?? []).filter((id) => !now.includes(id))
+}
+
+const xmlEscape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/** The notification for a game you just closed: opens GachaCheck's Today page with its Set box. */
+export function playedToast(gameId, appUrl = DEFAULT_APP_URL) {
+  const g = WATCHED_GAMES.find((x) => x.id === gameId)
+  if (!g) throw new Error(`Unknown game: ${gameId}`)
+  return {
+    title: `Played ${g.short}? Update ${g.meter}`,
+    body: `Enter what ${g.name} shows now, so GachaCheck's estimate stays right.`,
+    url: `${appUrl.replace(/\/$/, '')}/?set=${g.id}`,
+  }
+}
+
+/** Windows PowerShell that shows a notification; a click (or "Update") opens the link in your browser. */
+export function toastScript({ title, body, url }) {
+  const xml =
+    `<toast activationType="protocol" launch="${xmlEscape(url)}" scenario="reminder">` +
+    `<visual><binding template="ToastGeneric"><text>${xmlEscape(title)}</text><text>${xmlEscape(body)}</text></binding></visual>` +
+    `<actions><action content="Update" activationType="protocol" arguments="${xmlEscape(url)}"/>` +
+    `<action content="Later" activationType="system" arguments="dismiss"/></actions></toast>`
+  const quoted = `'${xml.replace(/'/g, "''")}'` // a PowerShell single-quoted string
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null',
+    '[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null',
+    '$xml = New-Object Windows.Data.Xml.Dom.XmlDocument',
+    `$xml.LoadXml(${quoted})`,
+    '$toast = New-Object Windows.UI.Notifications.ToastNotification $xml',
+    "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show($toast)",
+  ].join('\n')
+}
+
+/** For powershell -EncodedCommand: no quoting problems, whatever the text holds. */
+export function encodeCommand(script) {
+  return Buffer.from(script, 'utf16le').toString('base64')
+}
