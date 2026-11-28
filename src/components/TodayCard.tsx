@@ -6,6 +6,7 @@ import { RosterArt } from './RosterArt'
 import { RosterMotif } from './RosterMotif'
 import { cardHeadline, meterTag, type GameCard } from '../lib/today'
 import { formatClock, formatDuration } from '../lib/time'
+import { staleFor } from '../lib/stamina'
 import type { CharacterImage } from '../lib/characterImages'
 
 // THM-8: one Today card. The same structure for every game; the look comes from index.css
@@ -51,7 +52,7 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
     pct = Math.min(100, (m.value / m.cap) * 100)
     // The meter's own time first, so it is clear which meter it belongs to; then the overflow meter
     const own = card.skipped ? 'Skipped today: left out of progress'
-      : m.full ? 'Full: refill is being wasted'
+      : m.full ? (staleFor(m, now) !== null ? 'Should be full · tap Set to update' : 'Full: refill is being wasted')
       : m.fullAt ? `Full in ${formatDuration(m.fullAt.getTime() - now.getTime())}` : null
     sub = [own, card.overflow ? `${card.overflow.name} ${card.overflow.value}/${card.overflow.cap}` : null].filter(Boolean).join(' · ')
   } else {

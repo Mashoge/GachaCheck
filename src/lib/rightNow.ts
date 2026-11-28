@@ -106,8 +106,9 @@ export function rightNow(cards: GameCard[], attention: AttentionItem[], now: Dat
       tone: 'urgent',
       text: full.length === 2 ? `${full[0].subject} and ${full[1].subject} ${be} full` : `${full.length} meters ${be} full`,
       detail: [
-        full.length === 2 ? games : full.map((i) => `${i.short} ${i.subject}`).join(', '),
-        guessed.length > 0 ? `${guessed.join(' and ')} estimated` : null,
+        // "NTE · WuWa estimates" when all are guesses; "WuWa estimated" when only some are
+        `${full.length === 2 ? games : full.map((i) => `${i.short} ${i.subject}`).join(', ')}${guessed.length === full.length ? ' estimates' : ''}`,
+        guessed.length > 0 && guessed.length < full.length ? `${guessed.join(' and ')} estimated` : null,
         rest[0] ? `then ${followUp(rest[0], now)}${more}` : 'nothing else is close',
       ].filter(Boolean).join(' · '),
     }

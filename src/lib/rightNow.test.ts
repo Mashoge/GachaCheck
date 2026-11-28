@@ -151,5 +151,14 @@ describe('Right now headline', () => {
       expect(r.text).toBe('Resin and Waveplates are full')
       expect(r.detail).toBe('Genshin · WuWa · WuWa estimated · nothing else is close')
     })
+
+    it('says "estimates" once when every full meter is a guess', () => {
+      const r = rightNow(
+        [card('nte', 'Neverness to Everness', { meter: old('Character Pixels', null, true, 240) }), wuwa({ meter: old('Waveplates', null, true, 237) })],
+        [item('nte', 'Neverness to Everness', 'full', 0, { subject: 'Character Pixels' }), item('wuwa', 'Wuthering Waves', 'full', 0, { subject: 'Waveplates' })],
+        NOW,
+      )!
+      expect(r).toEqual({ tone: 'urgent', text: 'Character Pixels and Waveplates should be full', detail: 'NTE · WuWa estimates · nothing else is close' })
+    })
   })
 })

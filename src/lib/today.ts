@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { supabase } from './supabase'
 import { loadGames, type GameSummary } from './games'
 import { messageOf } from './errors'
-import { meterStates, overCapBy, pingThreshold, type MeterState } from './stamina'
+import { meterStates, overCapBy, pingThreshold, staleFor, type MeterState } from './stamina'
 import { dailyPeriod, formatDuration, formatWhen, type ResetClock } from './time'
 import { isTaskSkipped, progress } from '../../supabase/functions/_shared/progress.ts'
 import { useRefreshOnFocus } from './useRefreshOnFocus'
@@ -389,7 +389,9 @@ export function buildToday(data: TodayData, now: Date) {
         // Above the cap after a refill is allowed (STA-1), and said so, since it isn't the same as just full
         const over = overCapBy(m)
         const state = over > 0 ? `above cap (+${over})` : 'full'
-        attention.push({ key: m.id, presetId, gameName: game.name, title: `${m.name} ${m.name.endsWith('s') ? 'are' : 'is'} ${state}`, at: now, urgent: true, kind: 'full', subject: m.name })
+        // An old value (no sync for WuWa/NTE) is only an estimate
+        const be = staleFor(m, now) !== null ? 'should be' : m.name.endsWith('s') ? 'are' : 'is'
+        attention.push({ key: m.id, presetId, gameName: game.name, title: `${m.name} ${be} ${state}`, at: now, urgent: true, kind: 'full', subject: m.name })
       } else if (m.value >= threshold && m.fullAt && m.fullAt.getTime() <= horizon) {
         attention.push({ key: m.id, presetId, gameName: game.name, title: `${m.name} caps at ${formatWhen(m.fullAt, now)}`, at: m.fullAt, urgent: false, kind: 'meter', subject: m.name })
       }
