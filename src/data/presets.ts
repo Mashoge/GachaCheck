@@ -36,6 +36,7 @@ export interface PresetTask {
   cycleDays?: number          // for rule 'interval'
   cycleEndsAt?: string        // 'YYYY-MM-DDTHH:MM' server time, for rule 'dated' (omit if unknown)
   meter?: string              // key of the stamina meter this task spends; ticking it asks for the new value
+  essential?: boolean         // TOD-9: gives premium currency or spends stamina, so missing it is a real loss ("Essentials" on Today)
 }
 
 export interface GamePreset {
@@ -89,9 +90,9 @@ export const PRESETS: GamePreset[] = [
     ],
     meters: [{ key: 'resin', name: 'Original Resin', cap: 200, minutesPerPoint: 8 }],
     tasks: [
-      daily('commissions', 'Daily commissions', { note: '4 commissions or Encounter Points' }),
-      daily('spend-resin', 'Spend Original Resin', { meter: 'resin' }),
-      daily('hoyolab', 'HoYoLAB check-in'),
+      daily('commissions', 'Daily commissions', { note: '4 commissions or Encounter Points', essential: true }),
+      daily('spend-resin', 'Spend Original Resin', { meter: 'resin', essential: true }),
+      daily('hoyolab', 'HoYoLAB check-in', { essential: true }),
       daily('expeditions', 'Collect and send expeditions'),
       daily('teapot-daily', 'Teapot: Realm Currency + Companionship EXP'),
       daily('bp-daily', 'Battle Pass dailies'),
@@ -132,8 +133,8 @@ export const PRESETS: GamePreset[] = [
       { key: 'crystals', name: 'Waveplate Crystals', cap: 480, minutesPerPoint: 12, fillsWhenFullOf: 'waveplates' },
     ],
     tasks: [
-      daily('daily-activity', 'Daily activity (100 points)'),
-      daily('spend-waveplates', 'Spend Waveplates', { meter: 'waveplates' }),
+      daily('daily-activity', 'Daily activity (100 points)', { essential: true }),
+      daily('spend-waveplates', 'Spend Waveplates', { meter: 'waveplates', essential: true }),
       daily('podcast-daily', 'Pioneer Podcast dailies'),
       daily('lunite', 'Claim Lunite Subscription', { optional: true }),
       daily('mail', 'Check mail', { optional: true }),
@@ -173,8 +174,8 @@ export const PRESETS: GamePreset[] = [
     // NTE's Pixel costs are 40, 60 and 80 (seen in play, Nov 29, 2026)
     meters: [{ key: 'pixels', name: 'Character Pixels', cap: 360, minutesPerPoint: 6, spend: [40, 60, 80] }],
     tasks: [
-      daily('commissions', 'Daily commissions (Exploration Guide)'),
-      daily('spend-pixels', 'Spend Character Pixels', { meter: 'pixels' }),
+      daily('commissions', 'Daily commissions (Exploration Guide)', { essential: true }),
+      daily('spend-pixels', 'Spend Character Pixels', { meter: 'pixels', essential: true }),
       daily('crackdown', 'Illegal Activities Crackdown'),
       daily('witch', "Witch's House fortune"),
       daily('pool', "Nacupeda's Pool rewards"),
@@ -201,6 +202,12 @@ export function spendButtons(row: { spend_presets?: number[] | null; preset_key?
   if (row.spend_presets && row.spend_presets.length > 0) return row.spend_presets
   const fromPreset = row.preset_key ? PRESETS.flatMap((p) => p.meters).find((m) => m.key === row.preset_key)?.spend : undefined
   return fromPreset ?? DEFAULT_SPENDS
+}
+
+/** TOD-9: whether a preset task is essential (premium currency or stamina). Your own tasks never are. */
+export function isEssentialTask(presetId: string | null | undefined, presetKey: string | null | undefined): boolean {
+  if (!presetId || !presetKey) return false
+  return !!PRESETS.find((p) => p.id === presetId)?.tasks.find((t) => t.key === presetKey)?.essential
 }
 
 export function findPreset(id: string | null | undefined) {

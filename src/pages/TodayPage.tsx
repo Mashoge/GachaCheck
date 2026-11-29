@@ -17,6 +17,7 @@ import { useGameIcons } from '../lib/useGameIcons'
 import { useEvenRows } from '../lib/useEvenRows'
 import { rightNow } from '../lib/rightNow'
 import { RightNowLine } from '../components/RightNowLine'
+import { DoNext } from '../components/DoNext'
 
 // Small colour cue per game; the only game-specific colour in the neutral look.
 const DOT: Record<string, string> = { genshin: 'bg-game-genshin', wuwa: 'bg-game-wuwa', nte: 'bg-game-nte' }
@@ -143,6 +144,17 @@ export default function TodayPage() {
           </span>
         </div>
         {headline && <RightNowLine state={headline} />}
+        {data && (
+          <DoNext
+            data={data}
+            now={now}
+            icons={icons}
+            done={progress?.done ?? 0}
+            total={progress?.total ?? 0}
+            onTick={(item) => addCompletion(item.task.id, item.periodStart)}
+            onUntick={(taskId, ids) => void removeCompletions(taskId, ids)}
+          />
+        )}
         {progress && progress.total > 0 && (
           <section aria-labelledby="overall-daily-progress" className="flex flex-col gap-1">
             <h2 id="overall-daily-progress" className="gc-label">Daily progress</h2>
