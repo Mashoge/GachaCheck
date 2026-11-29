@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChevronIcon, IconTag } from './ui'
-import { LAST_HOUR_MS } from '../lib/urgency'
+import { LAST_HOUR_MS, urgencyOf, type Urgency } from '../lib/urgency'
 import { GameIcon } from './GameIcon'
 import { RosterArt } from './RosterArt'
 import { RosterMotif } from './RosterMotif'
-import { cardHeadline, meterTag, type GameCard } from '../lib/today'
+import { cardHeadline, DAILY_RUSH_MS, meterTag, type GameCard } from '../lib/today'
 import { formatClock, formatDuration } from '../lib/time'
 import { staleFor } from '../lib/stamina'
 import type { CharacterImage } from '../lib/characterImages'
@@ -71,7 +71,10 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
 
   // NTE's ticker spells out the card's status
   // UX-5: in the last hour before the reset, with dailies left, it says so
-  const lastHour = left > 0 && card.resetAt.getTime() - now.getTime() <= LAST_HOUR_MS
+  const resetMs = card.resetAt.getTime() - now.getTime()
+  const lastHour = left > 0 && resetMs <= LAST_HOUR_MS
+  // UX-6: the card's own urgency: the daily reset, while dailies are left (the motif and ticker show it)
+  const urgency: Urgency = left > 0 && !card.skipped ? urgencyOf(resetMs) : 'calm'
   const ticker = card.skipped ? 'Resting today'
     : lastHour ? `Last hour · ${left} ${left === 1 ? 'daily' : 'dailies'} left`
     : tag?.tone === 'urgent' ? tag.text
@@ -97,6 +100,7 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
       data-game={card.presetId}
       data-state={state}
       data-awake={awake ? '' : undefined}
+      data-urgency={urgency === 'calm' ? undefined : urgency}
       className="gc-card flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-accent"
     >
       <div className="gc-body flex flex-1 flex-col p-4 sm:px-[18px]">
@@ -122,7 +126,7 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
           </>
         )}
         {images.length > 0 && <RosterArt images={images} awake={awake} />}
-        <RosterMotif game={card.presetId} />
+        <RosterMotif game={card.presetId} urgency={urgency} left={resetMs / DAILY_RUSH_MS} />
 
         {/* Name: the whole body is the link to the game. TodayPage evens out this row's height across a
             row of cards, so a name that wraps (Neverness to Everness) doesn't push its card's rows down. */}
