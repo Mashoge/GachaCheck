@@ -40,67 +40,60 @@ export function WeekEnds({ data, now, icons, onTick, onUntick }: {
           Weeklies reset{urgencyOf(soonest - now.getTime()) === 'calm' ? ` in ${formatDuration(soonest - now.getTime())}` : <DeadlineTag at={new Date(soonest)} now={now} still />}
         </span>
       </div>
-      {/* UX-11: one tile per game in a row (it sits under Do next now, where a full-width row would leave the
-          name and its count far apart); the open game's weeklies list below the tiles */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <ul className="flex flex-col rounded-2xl border border-line bg-surface px-4">
         {groups.map((g) => {
           const items = withTicked(g.items, (i) => i.gameId === g.gameId)
           const left = items.filter((i) => !ticked[i.task.id]).length
           const open = openId === g.gameId
+          const panel = `week-ends-${g.gameId}`
           return (
-            <button
-              key={g.gameId}
-              type="button"
-              aria-expanded={open}
-              aria-controls={`week-ends-${g.gameId}`}
-              onClick={() => setOpenId(open ? null : g.gameId)}
-              data-game={g.presetId}
-              data-open={open ? '' : undefined}
-              className="gc-wtile flex min-h-12 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2.5 text-left"
-            >
-              <GameIcon presetId={g.presetId} url={icons[g.gameId]} size={20} />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-semibold">{SHORT[g.presetId] ?? g.gameName}</span>
-                {/* The header says when the soonest reset is; a tile says its own only when it's later (NTE) */}
+            <li key={g.gameId} className="border-b border-line last:border-0">
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={panel}
+                onClick={() => setOpenId(open ? null : g.gameId)}
+                className="flex min-h-12 w-full items-center gap-3 text-left"
+              >
+                <GameIcon presetId={g.presetId} url={icons[g.gameId]} size={20} />
+                <span className="min-w-0 flex-1 text-sm font-semibold">{SHORT[g.presetId] ?? g.gameName}</span>
+                <span className="gc-tag">{left === 0 ? 'All done' : `${left} left`}</span>
+                {/* The header says when the soonest reset is; a row says its own only when it's later (NTE) */}
                 {g.dueAt.getTime() - soonest > 60_000 && (
-                  <span className="text-xs text-muted">resets in {formatDuration(g.dueAt.getTime() - now.getTime())}</span>
+                  <span className="text-xs text-muted">{formatDuration(g.dueAt.getTime() - now.getTime())}</span>
                 )}
-              </span>
-              <span className="gc-tag shrink-0">{left === 0 ? 'All done' : `${left} left`}</span>
-              <span aria-hidden="true" className={`text-muted transition-transform ${open ? 'rotate-90' : ''}`}>
-                <ChevronIcon size={16} />
-              </span>
-            </button>
+                <span aria-hidden="true" className={`text-muted transition-transform ${open ? 'rotate-90' : ''}`}>
+                  <ChevronIcon size={16} />
+                </span>
+              </button>
+              {open && (
+                <ul id={panel} aria-label={`${g.gameName} weeklies left`} className="mb-2 flex flex-col border-t border-line pl-2">
+                  {items.map((item, index) => {
+                    const t = ticked[item.task.id]
+                    return (
+                      <li key={item.task.id} className="flex min-h-11 items-center gap-3 border-b border-line last:border-0">
+                        <button
+                          type="button"
+                          aria-pressed={!!t}
+                          disabled={!!t}
+                          onClick={() => void tick(item, index)}
+                          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
+                        >
+                          <Check done={!!t} />
+                          <span className={`min-w-0 flex-1 text-sm ${t ? 'text-muted line-through' : ''}`}>{item.task.title}</span>
+                        </button>
+                        {t && (
+                          <Button size="sm" variant="link" onClick={() => undo(item.task.id)} aria-label={`Undo ${item.task.title}`}>Undo</Button>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </li>
           )
         })}
-      </div>
-      {groups.filter((g) => g.gameId === openId).map((g) => {
-        const items = withTicked(g.items, (i) => i.gameId === g.gameId)
-        return (
-          <ul key={g.gameId} id={`week-ends-${g.gameId}`} aria-label={`${g.gameName} weeklies left`} className="flex flex-col rounded-2xl border border-line bg-surface px-4">
-            {items.map((item, index) => {
-              const t = ticked[item.task.id]
-              return (
-                <li key={item.task.id} className="flex min-h-11 items-center gap-3 border-b border-line last:border-0">
-                  <button
-                    type="button"
-                    aria-pressed={!!t}
-                    disabled={!!t}
-                    onClick={() => void tick(item, index)}
-                    className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
-                  >
-                    <Check done={!!t} />
-                    <span className={`min-w-0 flex-1 text-sm ${t ? 'text-muted line-through' : ''}`}>{item.task.title}</span>
-                  </button>
-                  {t && (
-                    <Button size="sm" variant="link" onClick={() => undo(item.task.id)} aria-label={`Undo ${item.task.title}`}>Undo</Button>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        )
-      })}
+      </ul>
     </section>
   )
 }

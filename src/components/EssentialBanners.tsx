@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Button, CheckIcon } from './ui'
 import { GameIcon } from './GameIcon'
 import { RosterMotif } from './RosterMotif'
@@ -20,11 +20,14 @@ export function EssentialBanners({ groups, now, icons, onTick, onUntick }: {
   onUntick: (taskId: string, completionIds: string[]) => void
 }) {
   const { ticked, tick, undo } = useUndoableTicks(onTick, onUntick)
-  const spotlit = groups.find((g) => g.left > 0)?.gameId
   const open = groups.filter((g) => g.left > 0)
+  // UX-14: which game is at the front of the coverflow: the one that needs you most, until you pick another
+  const [picked, setPicked] = useState<string | null>(null)
+  const frontId = open.some((g) => g.gameId === picked) ? picked! : open[0]?.gameId
+  const spotlit = frontId
   const finished = groups.filter((g) => g.left === 0)
 
-  const banner = (g: EssentialGroup) => {
+  const banner = (g: EssentialGroup, front: boolean) => {
     const urgency = urgencyOf(g.dueAt.getTime() - now.getTime())
     return (
       <article
@@ -33,6 +36,8 @@ export function EssentialBanners({ groups, now, icons, onTick, onUntick }: {
         data-spot={g.gameId === spotlit ? '' : undefined}
         data-urgency={urgency === 'calm' ? undefined : urgency}
         aria-label={`${g.gameName} essentials, ${g.left} left`}
+        aria-hidden={front ? undefined : true}
+        inert={!front}
         className="gc-ebanner relative isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface"
         style={{ '--gc': `var(--color-game-${g.presetId}, var(--color-accent))` } as CSSProperties}
       >
@@ -77,13 +82,36 @@ export function EssentialBanners({ groups, now, icons, onTick, onUntick }: {
     )
   }
 
-  // UX-11: the spotlit game on its own row, full width (its chips fit on one line); the other games share
-  // the row below, so none is squeezed into a sliver; finished games are small pills with a check
-  const [spot, ...rest] = open
+  // UX-14: a flat coverflow. The front game sits big in the middle with its chips; the others lean back on
+  // either side, still readable, and a click (or the arrow keys) turns one to the front. It never turns on
+  // its own: nothing slides away while you read it.
+  const front = Math.max(0, open.findIndex((g) => g.gameId === frontId))
+  const turn = (by: number) => open.length > 1 && setPicked(open[(front + by + open.length) % open.length].gameId)
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); turn(1) }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); turn(-1) }
+  }
   return (
     <div className="flex flex-col gap-3">
-      {spot && banner(spot)}
-      {rest.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{rest.map(banner)}</div>}
+      {open.length > 0 && (
+        <div className="gc-cover" role="group" aria-roledescription="carousel" aria-label="Essentials by game" onKeyDown={onKey}>
+          {open.map((g, i) => {
+            // Position relative to the front, wrapped so a game is never more than one step to a side
+            let d = i - front
+            if (d > open.length / 2) d -= open.length
+            if (d < -open.length / 2) d += open.length
+            const isFront = d === 0
+            return (
+              <div key={g.gameId} className="gc-cover-slot" data-pos={isFront ? 'front' : d < 0 ? 'left' : 'right'} style={{ '--d': d } as CSSProperties}>
+                {banner(g, isFront)}
+                {!isFront && (
+                  <button type="button" className="gc-cover-pick" onClick={() => setPicked(g.gameId)} aria-label={`Show ${g.gameName}: ${g.left} left`} />
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
       {finished.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="Games with their essentials done">
           {finished.map((g) => {

@@ -15,6 +15,7 @@ import EventImport from './EventImport'
 import { useNow } from '../lib/useNow'
 import { useShared } from '../lib/useShared'
 import { Timeline } from './events/EventDisplay'
+import { EventRing } from './events/EventRing'
 import { EventDetails } from './events/EventDetails'
 import { EventForm } from './events/EventForm'
 import { GameIcon } from '../components/GameIcon'
@@ -230,6 +231,8 @@ export default function EventsPage() {
               and in your reminders.
             </p>
           )}
+
+          <EventRing events={live} games={games} icons={icons} pictures={pictures} now={now} onOpen={(e) => setSelectedId(e.id)} />
 
           {/* EVT-14: the path is the page. Clicking an event opens its details: beside the path on a wide
               screen, as a sheet from the bottom on a narrower one. */}
