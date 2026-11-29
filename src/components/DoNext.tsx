@@ -25,12 +25,10 @@ function readView(): DoNextView {
 
 type Ticked = { item: DoNextItem; index: number; completionId: string | null }
 
-export function DoNext({ data, now, icons, done, total, onTick, onUntick }: {
+export function DoNext({ data, now, icons, onTick, onUntick }: {
   data: TodayData
   now: Date
   icons: Record<string, string | undefined>
-  done: number
-  total: number
   onTick: (item: DoNextItem) => Promise<string | null>
   onUntick: (taskId: string, completionIds: string[]) => void
 }) {
@@ -88,7 +86,7 @@ export function DoNext({ data, now, icons, done, total, onTick, onUntick }: {
     <section aria-labelledby="do-next" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="do-next" className="gc-label">
-          Do next{total > 0 && <span className="ml-2 normal-case tracking-normal text-muted">· {done} of {total} dailies done</span>}
+          Do next
         </h2>
         <ToggleGroup
           label="Which tasks to show"
@@ -118,6 +116,9 @@ export function DoNext({ data, now, icons, done, total, onTick, onUntick }: {
             const t = ticked[item.task.id]
             const left = item.dueAt.getTime() - now.getTime()
             const label = item.kind === 'endgame' ? 'Ends' : 'Reset'
+            // The deadline once per run of rows that share it, not on every row
+            const prev = visible[index - 1]
+            const sameAsAbove = !!prev && prev.dueAt.getTime() === item.dueAt.getTime() && (prev.kind === 'endgame') === (item.kind === 'endgame')
             return (
               <li key={item.task.id} className="flex min-h-12 items-center gap-3 border-b border-line last:border-0">
                 <button
@@ -141,9 +142,15 @@ export function DoNext({ data, now, icons, done, total, onTick, onUntick }: {
                       <GameIcon presetId={item.presetId} url={icons[item.gameId]} size={16} />
                       {SHORT[item.presetId] ?? item.gameName}
                     </span>
-                    <span className="gc-tag w-28 justify-center" data-tone={left <= DAILY_RUSH_MS ? 'urgent' : undefined}>
-                      {label} {formatDuration(left)}
-                    </span>
+                    {sameAsAbove ? (
+                      <span className="w-28">
+                        <span className="sr-only">{label} {formatDuration(left)}</span>
+                      </span>
+                    ) : (
+                      <span className="gc-tag w-28 justify-center" data-tone={left <= DAILY_RUSH_MS ? 'urgent' : undefined}>
+                        {label} {formatDuration(left)}
+                      </span>
+                    )}
                   </>
                 )}
               </li>

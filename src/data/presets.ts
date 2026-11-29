@@ -139,7 +139,7 @@ export const PRESETS: GamePreset[] = [
       daily('lunite', 'Claim Lunite Subscription', { optional: true }),
       daily('mail', 'Check mail', { optional: true }),
       weekly('weekly-bosses', 'Weekly bosses (3 claims)'),
-      weekly('weekly-activity', 'Weekly activity points', { note: 'Full Astrite reward at 5,000 · final tier at 6,000' }),
+      weekly('weekly-activity', 'Weekly activity points', { note: 'Full Astrite reward at 5,000 · final tier at 6,000', essential: true }),
       weekly('echo-drops', 'Enhanced Echo drops', {
         targetEditable: true,
         note: 'Set your weekly allowance (depends on Data Bank level)',

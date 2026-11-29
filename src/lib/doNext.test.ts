@@ -42,16 +42,29 @@ describe('Do next (TOD-9)', () => {
     expect(titles(d, SUN_NOON)).toEqual(['Weekly bosses'])
   })
 
-  it('keeps only currency and stamina in Essentials, plus anything about to be lost', () => {
+  it('keeps only currency, stamina and endgame in Essentials, even when the week ends soon', () => {
     const d = data([game('genshin', [
       task('Daily commissions', { preset_key: 'commissions' }),
       task('Collect and send expeditions', { preset_key: 'expeditions' }),
       task('My own task'),
       task('Weekly bosses', { frequency: 'weekly', preset_key: 'weekly-bosses' }),
     ])])
-    expect(titles(d, SUN_NOON, 'essentials')).toEqual(['Daily commissions', 'Weekly bosses'])
-    // Same deadline (Monday 04:00): essentials first, then the game's own order
-    expect(titles(d, SUN_NOON, 'everything')).toEqual(['Daily commissions', 'Weekly bosses', 'Collect and send expeditions', 'My own task'])
+    expect(titles(d, SUN_NOON, 'essentials')).toEqual(['Daily commissions'])
+    // Same deadline (Monday 04:00): essentials first, then dailies before weeklies, then the game's own order
+    expect(titles(d, SUN_NOON, 'everything')).toEqual(['Daily commissions', 'Collect and send expeditions', 'My own task', 'Weekly bosses'])
+  })
+
+  it('counts an essential weekly (WuWa weekly activity: Astrite) in its last day', () => {
+    const d = data([game('wuwa', [task('Weekly activity points', { frequency: 'weekly', preset_key: 'weekly-activity' })])])
+    expect(titles(d, SUN_NOON, 'essentials')).toEqual(['Weekly activity points'])
+  })
+
+  it('takes turns between games on the same deadline', () => {
+    const d = data([
+      game('genshin', [task('G1', { preset_key: 'commissions' }), task('G2', { preset_key: 'spend-resin' }), task('G3', { preset_key: 'hoyolab' })]),
+      game('wuwa', [task('W1', { preset_key: 'daily-activity' }), task('W2', { preset_key: 'spend-waveplates' })]),
+    ])
+    expect(titles(d, MON_NOON, 'essentials')).toEqual(['G1', 'W1', 'G2', 'W2', 'G3'])
   })
 
   it('records a tick against the current period', () => {

@@ -2,13 +2,16 @@
 //   - every daily not done yet (not optional, not skipped, not a counted "N a week" task)
 //   - weeklies whose weekly reset is within a day, and endgame modes not cleared that end within a day
 //   - games resting today are left out
-// "Essentials" keeps only what gives premium currency or spends stamina (marked in the presets), plus anything
-// about to be lost (the weeklies and endgame above). Pure, so it is unit-tested.
+// "Essentials" keeps only what gives premium currency or spends stamina (marked in the presets) and endgame
+// modes (they pay premium currency). A plain weekly isn't essential just because the week ends soon: on a
+// Sunday night that would bury the dailies under every weekly of every game. Pure, so it is unit-tested.
 
 import { isEssentialTask } from '../data/presets'
 import { clockOf, isSkippedNow, isTaskSkipped, isVisible, taskProgress, type Task, type TodayData } from './today'
 
 export const DEADLINE_SOON_MS = 86_400_000 // weeklies and endgame join the list in their last day
+
+const KIND_RANK = { daily: 0, endgame: 1, weekly: 2 } as const
 
 export type DoNextView = 'essentials' | 'everything'
 
@@ -37,14 +40,29 @@ export function doNextItems(data: TodayData, now: Date, view: DoNextView): DoNex
       if (!p.period?.end || p.period.start > now || p.doneForNow) return
       const left = p.period.end.getTime() - now.getTime()
       if (kind !== 'daily' && left > DEADLINE_SOON_MS) return
-      const essential = kind !== 'daily' || isEssentialTask(presetId, task.preset_key)
+      const essential = kind === 'endgame' || isEssentialTask(presetId, task.preset_key)
       if (view === 'essentials' && !essential) return
       items.push({ task, gameId: game.id, presetId, gameName: game.name, periodStart: p.period.start, dueAt: p.period.end, kind, essential })
     })
   }
-  // Soonest deadline first; within the same deadline, essentials first; otherwise the game's own task order
+  // Soonest deadline first; within the same deadline essentials first, then dailies before endgame before
+  // weeklies, then taking turns between games (each game's first, then each game's second...), so the first
+  // rows aren't all one game
+  const turn = new Map<string, number>()
   return items
-    .map((item, order) => ({ item, order }))
-    .sort((a, b) => a.item.dueAt.getTime() - b.item.dueAt.getTime() || Number(b.item.essential) - Number(a.item.essential) || a.order - b.order)
+    .map((item, order) => {
+      const key = `${item.gameId}:${Number(item.essential)}:${item.kind}`
+      const n = turn.get(key) ?? 0
+      turn.set(key, n + 1)
+      return { item, order, n }
+    })
+    .sort(
+      (a, b) =>
+        a.item.dueAt.getTime() - b.item.dueAt.getTime() ||
+        Number(b.item.essential) - Number(a.item.essential) ||
+        KIND_RANK[a.item.kind] - KIND_RANK[b.item.kind] ||
+        a.n - b.n ||
+        a.order - b.order,
+    )
     .map(({ item }) => item)
 }

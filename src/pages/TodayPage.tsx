@@ -149,8 +149,6 @@ export default function TodayPage() {
             data={data}
             now={now}
             icons={icons}
-            done={progress?.done ?? 0}
-            total={progress?.total ?? 0}
             onTick={(item) => addCompletion(item.task.id, item.periodStart)}
             onUntick={(taskId, ids) => void removeCompletions(taskId, ids)}
           />
