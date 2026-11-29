@@ -3,7 +3,8 @@ import { Button, CheckIcon, ToggleGroup } from './ui'
 import { DoneMoment } from './DoneMoment'
 import { GameIcon } from './GameIcon'
 import { Check } from '../pages/game/GameParts'
-import { doNextItems, type DoNextItem, type DoNextView } from '../lib/doNext'
+import { doNextItems, essentialGroups, type DoNextItem, type DoNextView } from '../lib/doNext'
+import { EssentialBanners } from './EssentialBanners'
 import type { TodayData } from '../lib/today'
 import { DeadlineTag } from './DeadlineTag'
 import { formatDuration } from '../lib/time'
@@ -49,6 +50,8 @@ export function DoNext({ data, now, icons, done, total, nextResetAt, weekliesLef
   const visible = open ? shown : shown.slice(0, SHOWN)
   const hidden = shown.length - visible.length
 
+  // UX-10: Essentials shows as one banner per game
+  const groups = view === 'essentials' ? essentialGroups(data, now) : []
   const everythingLeft = view === 'essentials' ? doNextItems(data, now, 'everything').length : 0
   // UX-9: in Everything, a quiet note once the essentials are done and only optional things are left
   // and once every daily is done while something with a deadline (an endgame mode) is still left
@@ -85,7 +88,9 @@ export function DoNext({ data, now, icons, done, total, nextResetAt, weekliesLef
         />
       </div>
 
-      {shown.length === 0 ? (
+      {view === 'essentials' && groups.some((g) => g.left > 0) ? (
+        <EssentialBanners groups={groups} now={now} icons={icons} onTick={onTick} onUntick={onUntick} />
+      ) : shown.length === 0 ? (
         nextResetAt && (everythingLeft > 0 || (total > 0 && done >= total)) ? (
           <DoneMoment
             level={everythingLeft > 0 ? 'essentials' : 'all'}

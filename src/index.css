@@ -840,6 +840,24 @@
 }
 .gc-tag[data-tone="urgent"] { background: var(--color-urgent); color: #1b0f08; }
 .gc-tag[data-tone="rest"] { background: #ffffff14; color: var(--color-muted); }
+/* UX-10: Essentials banners. Short and wide (not a second row of cards): the spotlit game takes twice the
+   room, a finished game shrinks to a strip. The motif sits on the right, faint, behind the chips */
+.gc-ebanner { flex: 1 1 0; transition: flex 0.5s var(--ease-standard), border-color 0.3s; }
+.gc-ebanner[data-spot] { flex-grow: 2; border-color: color-mix(in oklab, var(--gc) 45%, var(--color-line)); background: linear-gradient(100deg, color-mix(in oklab, var(--gc) 9%, var(--color-surface)), var(--color-surface) 60%); }
+.gc-ebanner[data-done] { flex: 0 0 6.5rem; }
+.gc-ebanner .gc-roster-motif { display: block; top: -14px; right: -18px; width: 150px; height: 150px; opacity: 0.16; color: var(--gc); stroke: var(--gc); -webkit-mask-image: linear-gradient(to left, #000 40%, transparent); mask-image: linear-gradient(to left, #000 40%, transparent); }
+.gc-ebanner[data-spot] .gc-roster-motif { opacity: 0.3; }
+.gc-ebanner[data-done] .gc-roster-motif { display: none; }
+.gc-ebanner[data-urgency="soon"] .gc-roster-motif { color: #f39c4a; stroke: #f39c4a; }
+.gc-ebanner[data-urgency="last"] .gc-roster-motif { color: #ff5d4d; stroke: #ff5d4d; }
+.gc-ebanner-check { background: #4fd18b26; color: #4fd18b; }
+.gc-echip { border-color: var(--color-line); background: color-mix(in oklab, var(--color-bg) 70%, transparent); }
+.gc-echip:not(:disabled):hover { border-color: var(--gc); }
+.gc-echip-box { border-color: color-mix(in oklab, var(--gc) 70%, transparent); }
+.gc-echip[data-done] { color: var(--color-muted); text-decoration: line-through; }
+.gc-echip[data-done] .gc-echip-box { background: #4fd18b; border-color: #4fd18b; color: #0d1a12; }
+@media (prefers-reduced-motion: reduce) { .gc-ebanner { transition: none; } }
+
 /* UX-9: done moments in Do next. The check is the accent (essentials) or the success green (all); the first
    showing each day the check pops in and a soft light sweeps once across the box */
 .gc-done-check { background: color-mix(in oklab, var(--color-accent) 18%, transparent); color: var(--color-accent); }

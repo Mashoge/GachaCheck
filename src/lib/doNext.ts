@@ -97,3 +97,42 @@ export function weekEndGroups(data: TodayData, now: Date): WeekEndGroup[] {
   }
   return groups.sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime())
 }
+
+export type EssentialChip = { item: DoNextItem; done: boolean }
+export type EssentialGroup = { gameId: string; presetId: string; gameName: string; dueAt: Date; chips: EssentialChip[]; left: number }
+
+/** UX-10: the Essentials banners: per game not resting, its essential dailies (done or not) and any endgame
+ * mode ending within a day. Games with something left come first (soonest reset, then most left; the first
+ * is the spotlit banner); finished games follow (shown as narrow strips). */
+export function essentialGroups(data: TodayData, now: Date): EssentialGroup[] {
+  const endgame = doNextItems(data, now, 'essentials').filter((i) => i.kind === 'endgame')
+  const groups: EssentialGroup[] = []
+  for (const game of data.games) {
+    if (isSkippedNow(game, now)) continue
+    const clock = clockOf(game)
+    const presetId = game.preset_id ?? ''
+    const chips: EssentialChip[] = []
+    for (const task of game.tasks) {
+      if (task.frequency !== 'daily' || task.category === 'endgame' || !isEssentialTask(presetId, task.preset_key)) continue
+      if (!isVisible(task) || task.optional || isTaskSkipped(task, now) || task.weekly_target != null) continue
+      const p = taskProgress(task, data, clock, now)
+      if (!p.period?.end || p.period.start > now) continue
+      chips.push({
+        item: { task, gameId: game.id, presetId, gameName: game.name, periodStart: p.period.start, dueAt: p.period.end, kind: 'daily', essential: true },
+        done: p.doneForNow,
+      })
+    }
+    for (const item of endgame.filter((i) => i.gameId === game.id)) chips.push({ item, done: false })
+    if (chips.length === 0) continue
+    const daily = chips.find((c) => c.item.kind === 'daily')
+    groups.push({
+      gameId: game.id, presetId, gameName: game.name,
+      dueAt: (daily ?? chips[0]).item.dueAt,
+      chips,
+      left: chips.filter((c) => !c.done).length,
+    })
+  }
+  return groups.sort(
+    (a, b) => Number(a.left === 0) - Number(b.left === 0) || a.dueAt.getTime() - b.dueAt.getTime() || b.left - a.left,
+  )
+}
