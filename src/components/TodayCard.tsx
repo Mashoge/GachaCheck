@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChevronIcon, IconTag } from './ui'
-import { LAST_HOUR_MS, urgencyOf, type Urgency } from '../lib/urgency'
+import { cardDeadline, type Urgency } from '../lib/urgency'
 import { GameIcon } from './GameIcon'
 import { RosterArt } from './RosterArt'
 import { RosterMotif } from './RosterMotif'
@@ -70,13 +70,15 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
   useFitNumerals(restNum, gameNum, num)
 
   // NTE's ticker spells out the card's status
-  // UX-5: in the last hour before the reset, with dailies left, it says so
-  const resetMs = card.resetAt.getTime() - now.getTime()
-  const lastHour = left > 0 && resetMs <= LAST_HOUR_MS
-  // UX-6: the card's own urgency: the daily reset, while dailies are left (the motif and ticker show it)
-  const urgency: Urgency = left > 0 && !card.skipped ? urgencyOf(resetMs) : 'calm'
+  // UX-6/UX-7: the card's own urgency (the motif and ticker show it): the sooner of the daily reset with
+  // dailies left and the weekly reset with weeklies left
+  const deadline = cardDeadline(card, now)
+  const urgency: Urgency = deadline?.urgency ?? 'calm'
+  const deadlineMs = deadline ? deadline.at.getTime() - now.getTime() : DAILY_RUSH_MS
+  const what = deadline ? `${deadline.left} ${deadline.kind === 'daily' ? (deadline.left === 1 ? 'daily' : 'dailies') : deadline.left === 1 ? 'weekly' : 'weeklies'} left` : ''
   const ticker = card.skipped ? 'Resting today'
-    : lastHour ? `Last hour · ${left} ${left === 1 ? 'daily' : 'dailies'} left`
+    : urgency === 'last' ? `Last hour · ${what}`
+    : deadline?.kind === 'weekly' ? `Week ends in ${formatDuration(deadlineMs)} · ${what}`
     : tag?.tone === 'urgent' ? tag.text
     : clear ? 'All clear today'
     : left > 0 ? `${left} ${left === 1 ? 'daily' : 'dailies'} left` : 'Dailies done'
@@ -126,7 +128,7 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
           </>
         )}
         {images.length > 0 && <RosterArt images={images} awake={awake} />}
-        <RosterMotif game={card.presetId} urgency={urgency} left={resetMs / DAILY_RUSH_MS} />
+        <RosterMotif game={card.presetId} urgency={urgency} left={deadlineMs / DAILY_RUSH_MS} />
 
         {/* Name: the whole body is the link to the game. TodayPage evens out this row's height across a
             row of cards, so a name that wraps (Neverness to Everness) doesn't push its card's rows down. */}

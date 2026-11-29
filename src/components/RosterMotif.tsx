@@ -151,4 +151,3 @@ function Skyline({ urgency }: { urgency: Urgency }) {
     </svg>
   )
 }
-

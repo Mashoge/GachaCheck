@@ -8,7 +8,7 @@ const inMin = (m: number) => new Date(NOW.getTime() + m * 60_000)
 function card(presetId: string, name: string, extra: Partial<GameCard> = {}): GameCard {
   return {
     id: presetId, presetId, name, resetAt: inMin(120), dailyDone: 4, dailyTotal: 4, meter: null, note: null, skipped: false,
-    weeklyDone: 0, weeklyTotal: 0, overflow: null, meterSoon: false, hasEndgame: false, ...extra,
+    weeklyDone: 0, weeklyTotal: 0, weeklyResetAt: inMin(7 * 24 * 60), overflow: null, meterSoon: false, hasEndgame: false, ...extra,
   }
 }
 const meter = (name: string, fullAtMin: number | null, full = false) =>

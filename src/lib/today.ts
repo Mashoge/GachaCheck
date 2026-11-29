@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 import { loadGames, type GameSummary } from './games'
 import { messageOf } from './errors'
 import { meterStates, overCapBy, pingThreshold, staleFor, type MeterState } from './stamina'
-import { dailyPeriod, formatDuration, formatWhen, type ResetClock } from './time'
+import { dailyPeriod, weeklyPeriod, formatDuration, formatWhen, type ResetClock } from './time'
 import { isTaskSkipped, progress } from '../../supabase/functions/_shared/progress.ts'
 import { useRefreshOnFocus } from './useRefreshOnFocus'
 import { createShared } from './shared'
@@ -288,6 +288,7 @@ export type GameCard = {
   skipped: boolean // resting today: left out of daily progress and the "dailies left" row
   weeklyDone: number
   weeklyTotal: number
+  weeklyResetAt: Date // UX-7: when this game's week ends (its weeklies left can make the card urgent)
   overflow: MeterState | null // a meter that fills once the main one is full (WuWa's Waveplate Crystals)
   meterSoon: boolean // the main meter is at its ping threshold (SUP-3) but not full yet
   hasEndgame: boolean
@@ -428,7 +429,7 @@ export function buildToday(data: TodayData, now: Date) {
       meter: main,
       note: soonest,
       skipped,
-      weeklyDone, weeklyTotal: weeklies.length,
+      weeklyDone, weeklyTotal: weeklies.length, weeklyResetAt: weeklyPeriod(clock, now).end!,
       overflow: meters.find((m) => m.isOverflow) ?? null,
       meterSoon,
       hasEndgame: game.tasks.some((x) => x.category === 'endgame' && isVisible(x)),
