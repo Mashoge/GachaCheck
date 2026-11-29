@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { GameIcon } from './GameIcon'
-import { formatDuration } from '../lib/time'
+import { DeadlineTag } from './DeadlineTag'
 import type { RightNow } from '../lib/rightNow'
 
 // TOD-11: "Coming up" beside Do next: the next few things within a day that the Right now sentence
@@ -22,7 +22,7 @@ export function ComingUp({ state, now, icons }: { state: RightNow; now: Date; ic
                 {c.text}
                 {c.estimate && <span className="ml-1.5 text-xs text-muted">estimate</span>}
               </span>
-              <span className="gc-tag shrink-0" data-tone={c.urgent ? 'urgent' : undefined}>{formatDuration(c.at.getTime() - now.getTime())}</span>
+              <DeadlineTag at={c.at} now={now} className="shrink-0" />
             </Link>
           </li>
         ))}

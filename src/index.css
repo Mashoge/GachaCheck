@@ -840,6 +840,19 @@
 }
 .gc-tag[data-tone="urgent"] { background: var(--color-urgent); color: #1b0f08; }
 .gc-tag[data-tone="rest"] { background: #ffffff14; color: var(--color-muted); }
+/* UX-5: the last hour before a deadline: hotter than "urgent", with a live countdown (DeadlineTag.tsx) */
+.gc-tag[data-tone="last"] { background: #ff5d4d; color: #1f0705; }
+.gc-tag > svg { display: inline; margin-right: 4px; vertical-align: -1px; }
+/* The one closest deadline breathes: a soft glow in and out. The glow sits on a wrapper because the
+   tag's slanted clip would cut it off. Still, with a faint glow, for reduced motion. */
+.gc-pulse { display: inline-block; animation: gc-pulse 2.4s ease-in-out infinite; }
+@keyframes gc-pulse {
+  0%, 100% { filter: drop-shadow(0 0 0 rgb(255 93 77 / 0)); }
+  50% { filter: drop-shadow(0 0 7px rgb(255 93 77 / 0.8)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gc-pulse { animation: none; filter: drop-shadow(0 0 4px rgb(255 93 77 / 0.55)); }
+}
 /* THM-12: icon tags (IconTag.tsx): an icon and short text; an icon-only tag spells out its name when tapped */
 .gc-itag { position: relative; display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
 .gc-itag-solo { padding-inline: 10px; cursor: default; }

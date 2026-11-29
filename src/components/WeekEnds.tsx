@@ -5,6 +5,8 @@ import { Check } from '../pages/game/GameParts'
 import { SHORT, weekEndGroups, type DoNextItem, type WeekEndGroup } from '../lib/doNext'
 import { formatDuration } from '../lib/time'
 import { useUndoableTicks } from '../lib/useUndoableTicks'
+import { urgencyOf } from '../lib/urgency'
+import { DeadlineTag } from './DeadlineTag'
 import type { TodayData } from '../lib/today'
 
 // TOD-10: "Week ends" on Today. Only on the last day before a weekly reset (otherwise nothing renders):
@@ -34,7 +36,9 @@ export function WeekEnds({ data, now, icons, onTick, onUntick }: {
     <section aria-labelledby="week-ends" className="flex flex-col gap-3">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
         <h2 id="week-ends" className="gc-label">Week ends</h2>
-        <span className="text-xs text-muted">Weeklies reset in {formatDuration(soonest - now.getTime())}</span>
+        <span className="flex items-center gap-2 text-xs text-muted">
+          Weeklies reset{urgencyOf(soonest - now.getTime()) === 'calm' ? ` in ${formatDuration(soonest - now.getTime())}` : <DeadlineTag at={new Date(soonest)} now={now} still />}
+        </span>
       </div>
       <ul className="flex flex-col rounded-2xl border border-line bg-surface px-4">
         {groups.map((g) => {

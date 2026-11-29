@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChevronIcon, IconTag } from './ui'
+import { LAST_HOUR_MS } from '../lib/urgency'
 import { GameIcon } from './GameIcon'
 import { RosterArt } from './RosterArt'
 import { RosterMotif } from './RosterMotif'
@@ -69,7 +70,10 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
   useFitNumerals(restNum, gameNum, num)
 
   // NTE's ticker spells out the card's status
+  // UX-5: in the last hour before the reset, with dailies left, it says so
+  const lastHour = left > 0 && card.resetAt.getTime() - now.getTime() <= LAST_HOUR_MS
   const ticker = card.skipped ? 'Resting today'
+    : lastHour ? `Last hour · ${left} ${left === 1 ? 'daily' : 'dailies'} left`
     : tag?.tone === 'urgent' ? tag.text
     : clear ? 'All clear today'
     : left > 0 ? `${left} ${left === 1 ? 'daily' : 'dailies'} left` : 'Dailies done'

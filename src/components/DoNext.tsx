@@ -3,7 +3,8 @@ import { Button, ToggleGroup } from './ui'
 import { GameIcon } from './GameIcon'
 import { Check } from '../pages/game/GameParts'
 import { doNextItems, type DoNextItem, type DoNextView } from '../lib/doNext'
-import { DAILY_RUSH_MS, type TodayData } from '../lib/today'
+import type { TodayData } from '../lib/today'
+import { DeadlineTag } from './DeadlineTag'
 import { formatDuration } from '../lib/time'
 import { useUndoableTicks } from '../lib/useUndoableTicks'
 import { SHORT } from '../lib/doNext'
@@ -123,19 +124,25 @@ export function DoNext({ data, now, icons, done, total, onTick, onUntick }: {
                       {SHORT[item.presetId] ?? item.gameName}
                     </span>
                     {sameAsAbove ? (
-                      <span className="w-28">
+                      <span className="min-w-28">
                         <span className="sr-only">{label} {formatDuration(left)}</span>
                       </span>
                     ) : (
-                      <span className="gc-tag w-28 justify-center" data-tone={left <= DAILY_RUSH_MS ? 'urgent' : undefined}>
-                        {label} {formatDuration(left)}
-                      </span>
+                      <DeadlineTag at={item.dueAt} now={now} prefix={label} className="min-w-28 text-center" />
                     )}
                   </>
                 )}
               </li>
             )
           })}
+          {/* UX-5: Essentials says how much Everything still holds, one tap away */}
+          {view === 'essentials' && everythingLeft > shown.length && hidden === 0 && (
+            <li className="py-2">
+              <Button size="sm" variant="quiet" onClick={() => choose('everything')}>
+                {everythingLeft - shown.length} more in Everything
+              </Button>
+            </li>
+          )}
           {(hidden > 0 || open) && shown.length > SHOWN && (
             <li className="py-2">
               <Button size="sm" variant="quiet" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
