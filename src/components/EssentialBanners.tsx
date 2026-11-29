@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Button, CheckIcon } from './ui'
 import { GameIcon } from './GameIcon'
 import { RosterMotif } from './RosterMotif'
@@ -6,7 +6,7 @@ import { DeadlineTag } from './DeadlineTag'
 import { SHORT, type DoNextItem, type EssentialGroup } from '../lib/doNext'
 import { useUndoableTicks } from '../lib/useUndoableTicks'
 import { urgencyOf } from '../lib/urgency'
-import { doneLines, firstShowing, shownToday } from '../lib/doneMoment'
+import { doneLines } from '../lib/doneMoment'
 import { formatClock, formatDuration } from '../lib/time'
 
 // UX-16: Essentials as one tall card per game, side by side, always in the same order as the game cards
@@ -14,8 +14,8 @@ import { formatClock, formatDuration } from '../lib/time'
 // turns into a "Done!" card; when every game is done, the three cards close into one message that says
 // you're free to get on with your day, and how much optional stuff is left in Everything.
 // UX-17: a row is a toggle (tap a ticked one to untick it), so rows carry no Undo of their own; the
-// "Done!" card has the one Undo, for a few seconds. Once nothing can be undone, the three cards fuse:
-// the outer two slide into the middle one, which becomes the message (once a game day).
+// "Done!" card has the one Undo, for a few seconds. When every game is done the three cards fuse: the
+// outer two slide into the middle one, which becomes the message (UX-18).
 export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onUntick }: {
   groups: EssentialGroup[]
   now: Date
@@ -26,20 +26,46 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
   onUntick: (taskId: string, completionIds: string[]) => void
 }) {
   const { ticked, tick, undo } = useUndoableTicks(onTick, onUntick)
-  const resetMs = Math.min(...groups.map((g) => g.dueAt.getTime()))
-  const ready = groups.every((g) => g.left === 0) && !groups.some((g) => g.chips.some((c) => ticked[c.item.task.id]?.completionId))
-  // The fuse plays when everything turns done while you watch (not when you open the page later that day).
-  // Remembered per game day, so unticking something brings the cards back and ticking it again just merges.
-  const [fusedFor, setFusedFor] = useState<number | null>(() => (ready && shownToday('essentials', new Date(resetMs)) ? resetMs : null))
-  const fused = fusedFor === resetMs
+  const allDone = groups.every((g) => g.left === 0)
+  // UX-18: the fuse plays every time the last essential is ticked while you watch, a moment after the last
+  // "Done!" shows; opening the page with everything already done goes straight to the message. The Undo
+  // for that last tick moves onto the message, so nothing waits for it.
+  //   cards → (1.2s) fusing → (0.7s) merged
+  const [phase, setPhase] = useState<'cards' | 'fusing' | 'merged'>(() => (allDone ? 'merged' : 'cards'))
+  const [fromHeight, setFromHeight] = useState<number | null>(null)
+  const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!ready || fused) return
-    const still = shownToday('essentials', new Date(resetMs)) || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-saver')
-    const id = window.setTimeout(() => setFusedFor(resetMs), still ? 0 : 900)
+    if (!allDone) {
+      // Unticked again (here, on a game page or another device): back to the cards
+      const id = window.setTimeout(() => setPhase('cards'), 0)
+      return () => window.clearTimeout(id)
+    }
+    if (phase === 'merged') return
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-saver')
+    if (phase === 'cards') {
+      const id = window.setTimeout(() => setPhase(still ? 'merged' : 'fusing'), still ? 0 : 1200)
+      return () => window.clearTimeout(id)
+    }
+    const id = window.setTimeout(() => {
+      setFromHeight(box.current?.offsetHeight ?? null)
+      setPhase('merged')
+    }, 700)
     return () => window.clearTimeout(id)
-  }, [ready, fused, resetMs])
+  }, [allDone, phase])
 
-  if (ready && fused) return <AllEssentialsDone groups={groups} icons={icons} more={more} onMore={onMore} />
+  const lastTick = groups.flatMap((g) => g.chips).find((c) => ticked[c.item.task.id]?.completionId)
+  if (allDone && phase === 'merged') {
+    return (
+      <AllEssentialsDone
+        groups={groups}
+        icons={icons}
+        more={more}
+        onMore={onMore}
+        fromHeight={fromHeight}
+        onUndo={lastTick ? () => undo(lastTick.item.task.id) : undefined}
+      />
+    )
+  }
 
   const untick = (c: EssentialGroup['chips'][number]) => {
     const t = ticked[c.item.task.id]
@@ -48,7 +74,7 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
   }
 
   return (
-    <div className="gc-ecols grid gap-3 sm:grid-cols-3" data-fusing={ready ? '' : undefined}>
+    <div ref={box} className="gc-ecols grid gap-3 sm:grid-cols-3" data-fusing={allDone && phase === 'fusing' ? '' : undefined}>
       {groups.map((g) => {
         const done = g.left === 0
         const urgency = done ? 'calm' : urgencyOf(g.dueAt.getTime() - now.getTime())
@@ -117,18 +143,40 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
 }
 
 /** The three cards closed into one: shown once with a little merge the first time each game day. */
-function AllEssentialsDone({ groups, icons, more, onMore }: {
+function AllEssentialsDone({ groups, icons, more, onMore, fromHeight, onUndo }: {
   groups: EssentialGroup[]
   icons: Record<string, string | undefined>
   more: number
   onMore: () => void
+  fromHeight: number | null // the cards' height, when it fused just now: the box shrinks from it smoothly
+  onUndo?: () => void // takes back the tick that finished everything, for a few seconds
 }) {
   const resetAt = new Date(Math.min(...groups.map((g) => g.dueAt.getTime())))
-  const [fresh] = useState(() => firstShowing('essentials', resetAt))
-  // Fusing makes the outer cards disappear into this one, so it starts right where the middle card was
   const { title, text } = doneLines('essentials', resetAt)
+  const fresh = fromHeight !== null
+  const ref = useRef<HTMLDivElement>(null)
+  // Start at the cards' height and glide to the message's own height, so nothing below jumps
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || fromHeight === null) return
+    const to = el.offsetHeight
+    // Side by side, the message grows out of the middle card: it starts clipped to the middle third
+    const sideBySide = window.matchMedia('(min-width: 40rem)').matches
+    el.style.height = `${fromHeight}px`
+    if (sideBySide) el.style.clipPath = 'inset(0 33.6% 0 33.6% round 1rem)'
+    el.getBoundingClientRect() // apply the start before gliding
+    el.style.transition = 'height 0.5s cubic-bezier(0.2, 0, 0, 1), clip-path 0.5s cubic-bezier(0.2, 0, 0, 1)'
+    el.style.height = `${to}px`
+    if (sideBySide) el.style.clipPath = 'inset(0 0 0 0 round 1rem)'
+    const done = (e: TransitionEvent) => {
+      if (e.propertyName !== 'height') return
+      el.style.height = ''; el.style.transition = ''; el.style.clipPath = ''
+    }
+    el.addEventListener('transitionend', done)
+    return () => el.removeEventListener('transitionend', done)
+  }, [fromHeight])
   return (
-    <div role="status" className="gc-eall gc-done relative overflow-hidden rounded-2xl border px-5 py-5" data-level="all" data-fresh={fresh ? '' : undefined}>
+    <div ref={ref} role="status" className="gc-eall gc-done relative overflow-hidden rounded-2xl border px-5 py-5" data-level="all" data-fresh={fresh ? '' : undefined}>
       <div className="gc-eall-body flex flex-wrap items-center gap-x-5 gap-y-3">
         <span className="gc-done-check grid size-12 shrink-0 place-items-center rounded-full"><CheckIcon size={24} /></span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -144,6 +192,9 @@ function AllEssentialsDone({ groups, icons, more, onMore }: {
             ))}
           </ul>
         </div>
+        {onUndo && (
+          <Button size="sm" variant="link" className="shrink-0" onClick={onUndo}>Undo</Button>
+        )}
         {more > 0 && (
           <Button size="sm" variant="secondary" className="shrink-0" onClick={onMore}>
             {more} optional {more === 1 ? 'task' : 'tasks'} in Everything

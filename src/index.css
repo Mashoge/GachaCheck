@@ -868,16 +868,20 @@
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-saver]) .gc-ecol[data-done] .gc-ecol-done { animation: gc-done-rise 0.4s ease-out; }
 }
-/* UX-17: the fuse. Once every game is done, the outer cards slide into the middle one and fade while it
-   glows; then the one message takes its place (its check pops and a light sweeps across, once) */
+/* UX-17/18: the fuse. The outer cards glide into the middle one while their contents fade first (so the
+   motion reads as cards moving, not text sliding over text); the middle one glows; then the message
+   glides from the cards' height to its own while its check pops and a light sweeps across */
 @media (min-width: 40rem) and (prefers-reduced-motion: no-preference) {
-  :root:not([data-saver]) .gc-ecols[data-fusing] > .gc-ecol { animation: gc-fuse 0.85s var(--ease-standard) forwards; }
+  :root:not([data-saver]) .gc-ecols[data-fusing] > .gc-ecol { animation: gc-fuse 0.7s cubic-bezier(0.55, 0, 0.25, 1) forwards; will-change: transform, opacity; }
+  :root:not([data-saver]) .gc-ecols[data-fusing] > .gc-ecol > * { animation: gc-fuse-hush 0.25s ease-out forwards; }
   :root:not([data-saver]) .gc-ecols[data-fusing] > .gc-ecol:first-child { --dx: calc(100% + 0.75rem); }
   :root:not([data-saver]) .gc-ecols[data-fusing] > .gc-ecol:last-child { --dx: calc(-100% - 0.75rem); }
   :root:not([data-saver]) .gc-ecols[data-fusing] > .gc-ecol:nth-child(2) { z-index: 1; animation-name: gc-fuse-core; }
+  :root:not([data-saver]) .gc-ecols[data-fusing] > .gc-ecol:nth-child(2) > * { animation: none; }
 }
-@keyframes gc-fuse { 0% { translate: 0 0; } 70% { translate: var(--dx, 0) 0; opacity: 1; scale: 0.9; } 100% { translate: var(--dx, 0) 0; opacity: 0; scale: 0.82; } }
-@keyframes gc-fuse-core { 0% { box-shadow: none; } 70% { box-shadow: 0 0 0 1px #4fd18b, 0 0 40px 4px #4fd18b55; } 100% { box-shadow: 0 0 0 1px #4fd18b, 0 0 60px 10px #4fd18b00; scale: 1.02; } }
+@keyframes gc-fuse { 0% { transform: translateX(0) scale(1); opacity: 1; } 75% { opacity: 0.85; } 100% { transform: translateX(var(--dx, 0)) scale(0.92); opacity: 0; } }
+@keyframes gc-fuse-hush { to { opacity: 0; } }
+@keyframes gc-fuse-core { 0% { box-shadow: 0 0 0 0 #4fd18b00; } 60% { box-shadow: 0 0 0 1px #4fd18b, 0 0 36px 6px #4fd18b55; } 100% { box-shadow: 0 0 0 1px #4fd18b, 0 0 44px 8px #4fd18b33; } }
 
 /* UX-15: the Events ring. The stage gives depth; each card is placed on the ring by EventRing.tsx */
 .gc-ring-stage { position: relative; height: 360px; padding-top: 30px; perspective: 1100px; transform-style: preserve-3d; display: grid; place-items: center; overflow: hidden; }
