@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import SpendPrompt from '../components/SpendPrompt'
 import { MeterQuick } from '../components/MeterQuick'
 import { DEFAULT_SPENDS, spendButtons } from '../data/presets'
-import { Button, Card, CheckIcon, Loading, Notice, PageTitle, TagLegend } from '../components/ui'
+import { Button, Card, CheckIcon, Loading, Notice, PageTitle, RestIcon, TagLegend } from '../components/ui'
 import { buildToday, clockOf, dailiesLeft, leftByReset, useTodayData } from '../lib/today'
 import { dailyPeriod, formatClock, formatDuration } from '../lib/time'
 import { useBulkUndo } from '../components/bulkUndo/useBulkUndo'
@@ -230,8 +230,8 @@ export default function TodayPage() {
                       <span className="flex items-center gap-1.5 text-sm text-muted"><CheckIcon size={14} />All dailies done</span>
                     ) : null}
                     {game && left > 0 && (
-                      <Button variant="quiet" size="sm" className="ml-auto" onClick={() => void setSkipped(game, true)} aria-label={`Skip ${card.name} today`}>
-                        Skip today
+                      <Button variant="quiet" size="sm" icon className="ml-auto" onClick={() => void setSkipped(game, true)} aria-label={`Rest ${card.name} today`} title="Rest today: no reminders until the reset">
+                        <RestIcon size={16} />
                       </Button>
                     )}
                   </>

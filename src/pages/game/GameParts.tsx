@@ -4,7 +4,7 @@ import { overCapBy, type MeterRow, type MeterState } from '../../lib/stamina'
 import { spendButtons } from '../../data/presets'
 import { zonedTime } from '../../lib/time'
 import type { Task } from '../../lib/today'
-import { Button, Input, MoonIcon, SunIcon } from '../../components/ui'
+import { Button, EventsIcon, Input, MoonIcon, SkipIcon, SunIcon } from '../../components/ui'
 import { setLookChoice, type GameLookChoice, type GameMode } from '../../lib/gameMode'
 
 /**
@@ -20,26 +20,22 @@ export function LookSwitch({ choice, mode }: { choice: GameLookChoice; mode: Gam
     if (calm || !doc.startViewTransition) setLookChoice(next)
     else doc.startViewTransition(() => flushSync(() => setLookChoice(next)))
   }
-  const options: { id: GameLookChoice; label: string; hint: string; icon?: ReactNode }[] = [
-    { id: 'day', label: 'Day', hint: 'Day look', icon: <SunIcon size={17} /> },
-    { id: 'night', label: 'Night', hint: 'Night look', icon: <MoonIcon size={16} /> },
-    { id: 'auto', label: 'Auto', hint: 'Auto: Day from 6 AM to 6 PM on your clock' },
-  ]
+  // One button that steps Auto → Day → Night: you rarely change it, so it needn't take three buttons' room
+  const order: GameLookChoice[] = ['auto', 'day', 'night']
+  const next = order[(order.indexOf(choice) + 1) % order.length]
+  const name: Record<GameLookChoice, string> = { auto: 'Auto', day: 'Day', night: 'Night' }
+  const now = choice === 'auto' ? ` (${mode === 'day' ? 'Day' : 'Night'} now; Day from 6 AM to 6 PM on your clock)` : ''
   return (
-    <div role="group" aria-label="Page look" className="gc-look">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          aria-pressed={choice === o.id}
-          aria-label={o.icon ? o.label : undefined}
-          title={o.hint}
-          data-now={choice === 'auto' && o.id === mode ? '' : undefined}
-          onClick={() => pick(o.id)}
-        >
-          {o.icon ?? o.label}
-        </button>
-      ))}
+    <div className="gc-look">
+      <button
+        type="button"
+        aria-pressed="true"
+        aria-label={`Page look: ${name[choice]}${now}. Switch to ${name[next]}`}
+        title={`Look: ${name[choice]}${now} · click for ${name[next]}`}
+        onClick={() => pick(next)}
+      >
+        {choice === 'day' ? <SunIcon size={17} /> : choice === 'night' ? <MoonIcon size={16} /> : <span className="text-xs font-semibold">Auto</span>}
+      </button>
     </div>
   )
 }
@@ -60,13 +56,21 @@ export function Check({ done }: { done: boolean }) {
 /** SUP-5: Skip (this cycle) or Undo, at the end of a task row. `skipped` is the "until" label when skipped. */
 export type SkipControl = { skipped: string | null; onSkip: () => void; onUndo: () => void }
 
+// The Skip icon shows when the row is hovered or focused on a mouse; on a touch screen it is always shown.
+// Undo stays as words: a skipped task should say so plainly.
+const ROW_ACTION = 'shrink-0 transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100 focus-visible:opacity-100'
+
 function SkipButton({ title, done, skip }: { title: string; done: boolean; skip?: SkipControl }) {
   if (!skip) return null
   if (skip.skipped) {
     return <Button variant="link" size="sm" className="shrink-0" onClick={skip.onUndo} aria-label={`Undo skip for ${title}`}>Undo</Button>
   }
   if (done) return null
-  return <Button variant="quiet" size="sm" className="shrink-0" onClick={skip.onSkip} aria-label={`Skip ${title} this cycle`}>Skip</Button>
+  return (
+    <Button variant="quiet" size="sm" icon className={ROW_ACTION} onClick={skip.onSkip} aria-label={`Skip ${title} until it resets`} title="Skip until it resets">
+      <SkipIcon size={16} />
+    </Button>
+  )
 }
 
 export function SkippedTag({ label }: { label: string }) {
@@ -76,7 +80,7 @@ export function SkippedTag({ label }: { label: string }) {
 export function TaskRow({ task, done, onToggle, meta, skip }: { task: Task; done: boolean; onToggle: () => void; meta?: string; skip?: SkipControl }) {
   const skipped = skip?.skipped ?? null
   return (
-    <div className="gc-task flex min-h-12 w-full items-center gap-2 border-b border-line">
+    <div className="gc-task group flex min-h-12 w-full items-center gap-2 border-b border-line">
       <Button
         variant="quiet"
         aria-pressed={done}
@@ -101,7 +105,22 @@ export function TaskRow({ task, done, onToggle, meta, skip }: { task: Task; done
 }
 
 // "Set end date" for endgame modes whose dates change each cycle. The time is the server's, as the game shows it.
-export function EndDateEditor({ task, active, timezone, zoneLabel, now, onSave }: { task: Task; active: boolean; timezone: string; zoneLabel: string; now: Date; onSave: (endsAt: string, startDay: string | null) => void }) {
+/** The small row of actions under an endgame mode: Skip (or Undo skip), and Change dates for dated modes. */
+export function EndgameActions({ children }: { children: ReactNode }) {
+  return <div className="flex items-center justify-end gap-1 px-2 pb-1">{children}</div>
+}
+
+export function EndgameSkip({ title, skip }: { title: string; skip: SkipControl }) {
+  return skip.skipped ? (
+    <Button variant="link" size="sm" className="mr-auto pl-3" onClick={skip.onUndo} aria-label={`Undo skip for ${title}`}>Undo skip</Button>
+  ) : (
+    <Button variant="quiet" size="sm" icon onClick={skip.onSkip} aria-label={`Skip ${title} this cycle`} title="Skip this cycle">
+      <SkipIcon size={16} />
+    </Button>
+  )
+}
+
+export function EndDateEditor({ task, active, timezone, zoneLabel, now, onSave, actions }: { task: Task; active: boolean; timezone: string; zoneLabel: string; now: Date; onSave: (endsAt: string, startDay: string | null) => void; actions?: ReactNode }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [startDraft, setStartDraft] = useState('')
@@ -132,10 +151,18 @@ export function EndDateEditor({ task, active, timezone, zoneLabel, now, onSave }
   }
 
   if (!editing) {
+    // No dates yet: the words stay, since the mode can't count down until they're set
     return (
-      <Button variant="link" size="sm" className="self-start px-4 pb-2" onClick={open}>
-        {active ? 'Change dates' : 'Set dates'}
-      </Button>
+      <EndgameActions>
+        {actions}
+        {active ? (
+          <Button variant="quiet" size="sm" icon onClick={open} aria-label={`Change the dates of ${task.title}`} title="Change dates">
+            <EventsIcon size={16} />
+          </Button>
+        ) : (
+          <Button variant="link" size="sm" className="mr-auto pl-3" onClick={open}>Set dates</Button>
+        )}
+      </EndgameActions>
     )
   }
 
@@ -177,7 +204,7 @@ export function EndDateEditor({ task, active, timezone, zoneLabel, now, onSave }
 export function CountedRow({ task, progress, onAdd, onUndo, skip }: { task: Task; progress: { count: number; target: number; done: boolean; today: boolean; doneForNow: boolean }; onAdd: () => void; onUndo: () => void; skip?: SkipControl }) {
   const skipped = skip?.skipped ?? null
   return (
-    <div className="gc-task flex min-h-12 items-center gap-3 border-b border-line py-2">
+    <div className="gc-task group flex min-h-12 items-center gap-3 border-b border-line py-2">
       <span className={skipped ? 'opacity-40' : undefined}><Check done={progress.doneForNow} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm ${progress.doneForNow ? 'text-muted' : ''}`}>

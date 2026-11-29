@@ -9,6 +9,7 @@ import { pageTransitionClass } from '../lib/pageTransition'
 import { usePageLoading } from '../lib/pageLoading'
 import { forgetAppData } from '../lib/appData'
 import { LoadingCurtain } from './LoadingCurtain'
+import { AccountMenu } from './AccountMenu'
 
 type NavItem = { to: string; label: string; icon: ReactNode }
 
@@ -60,13 +61,12 @@ export default function AppShell({ email, pwaInstall }: { email: string; pwaInst
             </nav>
           </div>
           <div className="flex items-center gap-2 text-sm sm:gap-3">
-            <span className="hidden text-muted sm:inline">{email}</span>
             {canInstall && (
               <Button variant="primary" size="md" className="min-h-11" onClick={() => void install()}>
                 Install
               </Button>
             )}
-            <Button className="min-h-11" onClick={() => { forgetPictureLinks(); forgetAppData(); void supabase.auth.signOut() }}>Sign out</Button>
+            <AccountMenu email={email} onSignOut={() => { forgetPictureLinks(); forgetAppData(); void supabase.auth.signOut() }} />
             <span className="sr-only" role="status" aria-live="polite">{status}</span>
           </div>
         </div>

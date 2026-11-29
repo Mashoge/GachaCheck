@@ -5,8 +5,8 @@ import { meterStates, staleFor } from '../../lib/stamina'
 import { dailyPeriod, formatDuration, formatWhen, weeklyPeriod } from '../../lib/time'
 import { clockOf, dailiesLeft, isSkippedNow, isTaskSkipped, isVisible, periodCompletionIds, taskProgress, type Task, type TodayData } from '../../lib/today'
 import { useBulkUndo } from '../../components/bulkUndo/useBulkUndo'
-import { Button, cx } from '../../components/ui'
-import { Check, CountedRow, EndDateEditor, LookSwitch, MeterCard, TaskRow, type SkipControl } from './GameParts'
+import { Button, cx, RestIcon } from '../../components/ui'
+import { Check, CountedRow, EndDateEditor, EndgameActions, EndgameSkip, LookSwitch, MeterCard, TaskRow, type SkipControl } from './GameParts'
 import { GameIcon } from '../../components/GameIcon'
 import { useGameIcons } from '../../lib/useGameIcons'
 import { useGameFonts } from '../../lib/gameFonts'
@@ -141,11 +141,13 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
         <span className="col-start-3 row-start-1 flex flex-col-reverse items-end gap-1.5 sm:row-span-2 sm:flex-row sm:items-center sm:gap-3">
           <span className="flex items-center gap-2">
             {skipped && <span className="gc-tag" data-tone="rest">Resting today</span>}
-            {onSetSkipped && (
-              <Button variant={skipped ? 'link' : 'quiet'} size="sm" className="gc-head-btn" onClick={() => onSetSkipped(!skipped)}>
-                {skipped ? 'Undo skip' : 'Skip today'}
+            {onSetSkipped && (skipped ? (
+              <Button variant="link" size="sm" className="gc-head-btn" onClick={() => onSetSkipped(false)}>Undo skip</Button>
+            ) : (
+              <Button variant="quiet" size="sm" icon className="gc-head-btn" onClick={() => onSetSkipped(true)} aria-label={`Rest ${game.name} today`} title="Rest today: no reminders until the reset">
+                <RestIcon size={16} />
               </Button>
-            )}
+            ))}
           </span>
           {hasDay && <LookSwitch choice={lookChoice} mode={mode} />}
         </span>
@@ -304,29 +306,25 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
                             </span>
                           )}
                         </Button>
-                        {/* SUP-5: skip this cycle (no reminders, not counted), or take it back */}
-                        {skip && (skip.skipped || !p.done) && (
-                          <Button
-                            variant="link"
-                            size="sm"
-                            className="self-start px-4 pb-2"
-                            onClick={skip.skipped ? skip.onUndo : skip.onSkip}
-                            aria-label={skip.skipped ? `Undo skip for ${t.title}` : `Skip ${t.title} this cycle`}
-                          >
-                            {skip.skipped ? 'Undo skip' : 'Skip this cycle'}
-                          </Button>
-                        )}
-                        {/* Modes without a fixed schedule: you enter when the current cycle ends */}
-                        {t.frequency === 'dated' && (
-                          <EndDateEditor
-                            task={t}
-                            active={!!p.period}
-                            timezone={game.timezone}
-                            zoneLabel={serverLabel ?? 'game'}
-                            now={now}
-                            onSave={(endsAt, startDay) => onSetEndDate(t, endsAt, startDay, !p.period)}
-                          />
-                        )}
+                        {/* One small row of actions: SUP-5 skip this cycle (or Undo skip), and for modes without a
+                            fixed schedule, the dates of the current cycle */}
+                        {(() => {
+                          const skipAction = skip && (skip.skipped || !p.done) ? <EndgameSkip title={t.title} skip={skip} /> : null
+                          if (t.frequency === 'dated') {
+                            return (
+                              <EndDateEditor
+                                task={t}
+                                active={!!p.period}
+                                timezone={game.timezone}
+                                zoneLabel={serverLabel ?? 'game'}
+                                now={now}
+                                onSave={(endsAt, startDay) => onSetEndDate(t, endsAt, startDay, !p.period)}
+                                actions={skipAction}
+                              />
+                            )
+                          }
+                          return skipAction ? <EndgameActions>{skipAction}</EndgameActions> : null
+                        })()}
                       </div>
                     )
                   })}
