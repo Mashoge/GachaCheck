@@ -7,6 +7,6 @@ describe('done moments (UX-9)', () => {
     const tomorrow = new Date('2026-12-01T04:00:00+08:00')
     expect(doneLines('all', today)).toEqual(doneLines('all', new Date(today)))
     expect(doneLines('all', today)).not.toEqual(doneLines('all', tomorrow))
-    expect(doneLines('essentials', today).title).toMatch(/essentials/i)
+    expect(doneLines('essentials', today).title).toBe('All essentials done. Good job!')
   })
 })

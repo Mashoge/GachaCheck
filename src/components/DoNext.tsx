@@ -88,8 +88,8 @@ export function DoNext({ data, now, icons, done, total, nextResetAt, weekliesLef
         />
       </div>
 
-      {view === 'essentials' && groups.some((g) => g.left > 0) ? (
-        <EssentialBanners groups={groups} now={now} icons={icons} onTick={onTick} onUntick={onUntick} />
+      {view === 'essentials' && groups.length > 0 && everythingLeft > 0 ? (
+        <EssentialBanners groups={groups} now={now} icons={icons} more={everythingLeft} onMore={() => choose('everything')} onTick={onTick} onUntick={onUntick} />
       ) : shown.length === 0 ? (
         nextResetAt && (everythingLeft > 0 || (total > 0 && done >= total)) ? (
           <DoneMoment

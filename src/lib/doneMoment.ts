@@ -8,9 +8,10 @@ export type DoneLevel = 'essentials' | 'all'
 
 const LINES: Record<DoneLevel, { title: string; text: string }[]> = {
   essentials: [
-    { title: 'Essentials done', text: 'The rewards that matter today are secured. Everything else is optional.' },
-    { title: 'Essentials secured', text: 'Currency and stamina are handled. The rest can wait or be skipped.' },
-    { title: "Today's essentials are in", text: "Nothing you'd regret missing is left. Do more only if you feel like it." },
+    // The title stays the same (it's the thing you earned); the line under it changes from day to day
+    { title: 'All essentials done. Good job!', text: "Today's currency and stamina are secured. You're free to get on with the rest of your day." },
+    { title: 'All essentials done. Good job!', text: "Nothing you'd regret missing is left. Go focus on your other work; the rest can wait." },
+    { title: 'All essentials done. Good job!', text: 'Every game is covered for today. Anything else is optional, whenever you feel like it.' },
   ],
   // What follows these says what's next: weeklies still open, or nothing until the reset (DoneMoment)
   all: [

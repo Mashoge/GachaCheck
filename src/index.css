@@ -855,19 +855,26 @@
 .gc-echip[data-done] { color: var(--color-muted); text-decoration: line-through; }
 .gc-echip[data-done] .gc-echip-box { background: #4fd18b; border-color: #4fd18b; color: #0d1a12; }
 
-/* UX-14: the Essentials coverflow. Slots share one spot; the front one is centred and full size, the
-   others are pushed to the sides, turned in 3D and dimmed. Turning is a 0.5s glide, none for reduced motion */
-.gc-cover { position: relative; display: grid; perspective: 1400px; padding-inline: 4%; }
-.gc-cover-slot { grid-area: 1 / 1; position: relative; transition: transform 0.5s var(--ease-standard), opacity 0.5s, filter 0.5s; transform-origin: center; }
-.gc-cover-slot[data-pos="front"] { z-index: 2; }
-.gc-cover-slot[data-pos="left"] { z-index: 1; transform: translateX(-52%) translateZ(-160px) rotateY(24deg) scale(0.86); opacity: 0.55; filter: saturate(0.6) brightness(0.8); }
-.gc-cover-slot[data-pos="right"] { z-index: 1; transform: translateX(52%) translateZ(-160px) rotateY(-24deg) scale(0.86); opacity: 0.55; filter: saturate(0.6) brightness(0.8); }
-.gc-cover-slot:not([data-pos="front"]):hover { opacity: 0.8; }
-.gc-cover:has(.gc-cover-slot + .gc-cover-slot) { padding-inline: 21%; }
-.gc-cover-slot .gc-ebanner { height: 100%; }
-.gc-cover-pick { position: absolute; inset: 0; z-index: 3; cursor: pointer; border-radius: 1rem; }
-.gc-cover-pick:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .gc-cover-slot { transition: none; } }
+/* UX-16: Essentials as three tall cards. The motif sits at the bottom right, behind the chips; a done card
+   turns green and quiet. All done: the three cards close into one (the ghosts slide in and fade, once) */
+.gc-ecol .gc-roster-motif { display: block; top: auto; bottom: -24px; right: -24px; width: 150px; height: 150px; opacity: 0.22; color: var(--gc); stroke: var(--gc); -webkit-mask-image: none; mask-image: none; }
+.gc-ecol[data-urgency="soon"] .gc-roster-motif { color: #f39c4a; stroke: #f39c4a; }
+.gc-ecol[data-urgency="last"] .gc-roster-motif { color: #ff5d4d; stroke: #ff5d4d; opacity: 0.32; }
+.gc-ecol:not([data-done]) { background: linear-gradient(170deg, color-mix(in oklab, var(--gc) 8%, var(--color-surface)), var(--color-surface) 55%); }
+.gc-ecol[data-urgency="last"] { border-color: color-mix(in oklab, #ff5d4d 45%, var(--color-line)); }
+.gc-ecol[data-done] { border-color: color-mix(in oklab, #4fd18b 40%, var(--color-line)); }
+.gc-ecol[data-done] .gc-roster-motif { opacity: 0.08; }
+.gc-eall { border-color: color-mix(in oklab, #4fd18b 45%, var(--color-line)); background: linear-gradient(100deg, #4fd18b14, var(--color-surface) 55%); }
+.gc-eall-ghost { position: absolute; top: 0; bottom: 0; width: 33%; border-radius: 1rem; border: 1px solid var(--color-line); background: var(--color-surface); opacity: 0; pointer-events: none; }
+.gc-eall-ghost[data-i="0"] { left: 0; } .gc-eall-ghost[data-i="1"] { left: 33.5%; } .gc-eall-ghost[data-i="2"] { right: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-saver]) .gc-eall[data-fresh] .gc-eall-ghost { animation: gc-merge 0.7s var(--ease-standard) both; }
+  :root:not([data-saver]) .gc-eall[data-fresh] .gc-eall-ghost[data-i="0"] { --to: 50%; }
+  :root:not([data-saver]) .gc-eall[data-fresh] .gc-eall-ghost[data-i="2"] { --to: -50%; }
+  :root:not([data-saver]) .gc-eall[data-fresh] .gc-eall-body { animation: gc-done-rise 0.45s 0.45s ease-out backwards; }
+  :root:not([data-saver]) .gc-ecol[data-done] .gc-ecol-done { animation: gc-done-rise 0.4s ease-out; }
+}
+@keyframes gc-merge { 0% { opacity: 1; translate: 0 0; } 70% { opacity: 0.9; translate: var(--to, 0) 0; } 100% { opacity: 0; translate: var(--to, 0) 0; } }
 
 /* UX-15: the Events ring. The stage gives depth; each card is placed on the ring by EventRing.tsx */
 .gc-ring-stage { position: relative; height: 360px; padding-top: 30px; perspective: 1100px; transform-style: preserve-3d; display: grid; place-items: center; overflow: hidden; }

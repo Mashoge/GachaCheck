@@ -103,7 +103,7 @@ export type EssentialGroup = { gameId: string; presetId: string; gameName: strin
 
 /** UX-10: the Essentials banners: per game not resting, its essential dailies (done or not) and any endgame
  * mode ending within a day. Games with something left come first (soonest reset, then most left; the first
- * is the spotlit banner); finished games follow (shown as narrow strips). */
+ * is a column on Today, in the games' own order). */
 export function essentialGroups(data: TodayData, now: Date): EssentialGroup[] {
   const endgame = doNextItems(data, now, 'essentials').filter((i) => i.kind === 'endgame')
   const groups: EssentialGroup[] = []
@@ -132,7 +132,6 @@ export function essentialGroups(data: TodayData, now: Date): EssentialGroup[] {
       left: chips.filter((c) => !c.done).length,
     })
   }
-  return groups.sort(
-    (a, b) => Number(a.left === 0) - Number(b.left === 0) || a.dueAt.getTime() - b.dueAt.getTime() || b.left - a.left,
-  )
+  // UX-16: in the games' own order (the same as the cards below), so each game keeps its place
+  return groups
 }
