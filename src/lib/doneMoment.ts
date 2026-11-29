@@ -30,6 +30,15 @@ export function doneLines(level: DoneLevel, resetAt: Date) {
 
 const key = (level: DoneLevel) => `gc-done-${level}`
 
+/** Whether a level was already shown this game day (read only). */
+export function shownToday(level: DoneLevel, resetAt: Date): boolean {
+  try {
+    return localStorage.getItem(key(level)) === resetAt.toISOString()
+  } catch {
+    return true // no storage: no entrance
+  }
+}
+
 /** True the first time a level is shown for this game day (the day that ends at `resetAt`); remembers it. */
 export function firstShowing(level: DoneLevel, resetAt: Date): boolean {
   try {

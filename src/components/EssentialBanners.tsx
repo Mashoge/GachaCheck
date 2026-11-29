@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Button, CheckIcon } from './ui'
 import { GameIcon } from './GameIcon'
 import { RosterMotif } from './RosterMotif'
@@ -6,13 +6,16 @@ import { DeadlineTag } from './DeadlineTag'
 import { SHORT, type DoNextItem, type EssentialGroup } from '../lib/doNext'
 import { useUndoableTicks } from '../lib/useUndoableTicks'
 import { urgencyOf } from '../lib/urgency'
-import { doneLines, firstShowing } from '../lib/doneMoment'
+import { doneLines, firstShowing, shownToday } from '../lib/doneMoment'
 import { formatClock, formatDuration } from '../lib/time'
 
 // UX-16: Essentials as one tall card per game, side by side, always in the same order as the game cards
 // below. Everything is visible and tickable at once (no coverflow). A game whose essentials are all ticked
 // turns into a "Done!" card; when every game is done, the three cards close into one message that says
 // you're free to get on with your day, and how much optional stuff is left in Everything.
+// UX-17: a row is a toggle (tap a ticked one to untick it), so rows carry no Undo of their own; the
+// "Done!" card has the one Undo, for a few seconds. Once nothing can be undone, the three cards fuse:
+// the outer two slide into the middle one, which becomes the message (once a game day).
 export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onUntick }: {
   groups: EssentialGroup[]
   now: Date
@@ -23,12 +26,29 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
   onUntick: (taskId: string, completionIds: string[]) => void
 }) {
   const { ticked, tick, undo } = useUndoableTicks(onTick, onUntick)
-  const allDone = groups.every((g) => g.left === 0) && !groups.some((g) => g.chips.some((c) => ticked[c.item.task.id]?.completionId))
+  const resetMs = Math.min(...groups.map((g) => g.dueAt.getTime()))
+  const ready = groups.every((g) => g.left === 0) && !groups.some((g) => g.chips.some((c) => ticked[c.item.task.id]?.completionId))
+  // The fuse plays when everything turns done while you watch (not when you open the page later that day).
+  // Remembered per game day, so unticking something brings the cards back and ticking it again just merges.
+  const [fusedFor, setFusedFor] = useState<number | null>(() => (ready && shownToday('essentials', new Date(resetMs)) ? resetMs : null))
+  const fused = fusedFor === resetMs
+  useEffect(() => {
+    if (!ready || fused) return
+    const still = shownToday('essentials', new Date(resetMs)) || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-saver')
+    const id = window.setTimeout(() => setFusedFor(resetMs), still ? 0 : 900)
+    return () => window.clearTimeout(id)
+  }, [ready, fused, resetMs])
 
-  if (allDone) return <AllEssentialsDone groups={groups} icons={icons} more={more} onMore={onMore} />
+  if (ready && fused) return <AllEssentialsDone groups={groups} icons={icons} more={more} onMore={onMore} />
+
+  const untick = (c: EssentialGroup['chips'][number]) => {
+    const t = ticked[c.item.task.id]
+    if (t) return undo(c.item.task.id)
+    if (c.completionIds.length > 0) onUntick(c.item.task.id, c.completionIds)
+  }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="gc-ecols grid gap-3 sm:grid-cols-3" data-fusing={ready ? '' : undefined}>
       {groups.map((g) => {
         const done = g.left === 0
         const urgency = done ? 'calm' : urgencyOf(g.dueAt.getTime() - now.getTime())
@@ -67,12 +87,13 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
                     const t = ticked[c.item.task.id]
                     const isDone = c.done || !!t
                     return (
-                      <li key={c.item.task.id} className="flex items-center gap-1">
+                      <li key={c.item.task.id} className="flex items-center">
                         <button
                           type="button"
                           aria-pressed={isDone}
-                          disabled={isDone}
-                          onClick={() => void tick(c.item, index)}
+                          disabled={c.item.kind === 'endgame' && isDone}
+                          onClick={() => (isDone ? untick(c) : void tick(c.item, index))}
+                          title={isDone ? 'Tap again to untick' : undefined}
                           className="gc-echip flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm disabled:cursor-default"
                           data-done={isDone ? '' : undefined}
                         >
@@ -82,9 +103,6 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
                             {c.item.kind === 'endgame' && <span className="block text-xs text-muted">ends in {formatDuration(c.item.dueAt.getTime() - now.getTime())}</span>}
                           </span>
                         </button>
-                        {t?.completionId && (
-                          <Button size="sm" variant="link" onClick={() => undo(c.item.task.id)} aria-label={`Undo ${c.item.task.title}`}>Undo</Button>
-                        )}
                       </li>
                     )
                   })}
@@ -107,13 +125,10 @@ function AllEssentialsDone({ groups, icons, more, onMore }: {
 }) {
   const resetAt = new Date(Math.min(...groups.map((g) => g.dueAt.getTime())))
   const [fresh] = useState(() => firstShowing('essentials', resetAt))
+  // Fusing makes the outer cards disappear into this one, so it starts right where the middle card was
   const { title, text } = doneLines('essentials', resetAt)
   return (
     <div role="status" className="gc-eall gc-done relative overflow-hidden rounded-2xl border px-5 py-5" data-level="all" data-fresh={fresh ? '' : undefined}>
-      {/* The three game cards, closing into this one (decoration; plays once) */}
-      <span aria-hidden="true" className="gc-eall-ghost" data-i="0" />
-      <span aria-hidden="true" className="gc-eall-ghost" data-i="1" />
-      <span aria-hidden="true" className="gc-eall-ghost" data-i="2" />
       <div className="gc-eall-body flex flex-wrap items-center gap-x-5 gap-y-3">
         <span className="gc-done-check grid size-12 shrink-0 place-items-center rounded-full"><CheckIcon size={24} /></span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">

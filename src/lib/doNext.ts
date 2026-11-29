@@ -98,7 +98,8 @@ export function weekEndGroups(data: TodayData, now: Date): WeekEndGroup[] {
   return groups.sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime())
 }
 
-export type EssentialChip = { item: DoNextItem; done: boolean }
+// completionIds: this period's ticks, so a ticked row can be unticked by tapping it again (UX-17)
+export type EssentialChip = { item: DoNextItem; done: boolean; completionIds: string[] }
 export type EssentialGroup = { gameId: string; presetId: string; gameName: string; dueAt: Date; chips: EssentialChip[]; left: number }
 
 /** UX-10: the Essentials banners: per game not resting, its essential dailies (done or not) and any endgame
@@ -120,9 +121,10 @@ export function essentialGroups(data: TodayData, now: Date): EssentialGroup[] {
       chips.push({
         item: { task, gameId: game.id, presetId, gameName: game.name, periodStart: p.period.start, dueAt: p.period.end, kind: 'daily', essential: true },
         done: p.doneForNow,
+        completionIds: (data.completions.get(task.id) ?? []).filter((c) => new Date(c.at) >= p.period!.start).map((c) => c.id),
       })
     }
-    for (const item of endgame.filter((i) => i.gameId === game.id)) chips.push({ item, done: false })
+    for (const item of endgame.filter((i) => i.gameId === game.id)) chips.push({ item, done: false, completionIds: [] })
     if (chips.length === 0) continue
     const daily = chips.find((c) => c.item.kind === 'daily')
     groups.push({
