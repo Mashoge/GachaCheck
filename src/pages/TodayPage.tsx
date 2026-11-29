@@ -128,6 +128,9 @@ export default function TodayPage() {
   const presetIcons = Object.fromEntries((data?.games ?? []).map((g) => [g.preset_id ?? g.id, icons[g.id]]))
   // UX-4: Coming up and Week ends sit beside Do next on a wide screen, when either has something to show
   const weekEnds = data ? weekEndGroups(data, now) : []
+  // UX-9: the soonest daily reset among games not resting (what the done message points to)
+  const awakeCards = today?.cards.filter((c) => !c.skipped) ?? []
+  const nextResetAt = awakeCards.length > 0 ? new Date(Math.min(...awakeCards.map((c) => c.resetAt.getTime()))) : null
   const side = (headline?.comingUp.length ?? 0) > 0 || weekEnds.length > 0
   // UX-5: the one deadline on the page that pulses: the closest, in its last hour
   const pulseAt = data
@@ -156,6 +159,8 @@ export default function TodayPage() {
             icons={icons}
             done={progress?.done ?? 0}
             total={progress?.total ?? 0}
+            nextResetAt={nextResetAt}
+            weekliesLeft={weekEnds.length > 0}
             onTick={(item) => addCompletion(item.task.id, item.periodStart)}
             onUntick={(taskId, ids) => void removeCompletions(taskId, ids)}
           />

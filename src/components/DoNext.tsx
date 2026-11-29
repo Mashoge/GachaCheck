@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, ToggleGroup } from './ui'
+import { Button, CheckIcon, ToggleGroup } from './ui'
+import { DoneMoment } from './DoneMoment'
 import { GameIcon } from './GameIcon'
 import { Check } from '../pages/game/GameParts'
 import { doNextItems, type DoNextItem, type DoNextView } from '../lib/doNext'
@@ -24,12 +25,14 @@ function readView(): DoNextView {
   }
 }
 
-export function DoNext({ data, now, icons, done, total, onTick, onUntick }: {
+export function DoNext({ data, now, icons, done, total, nextResetAt, weekliesLeft, onTick, onUntick }: {
   data: TodayData
   now: Date
   icons: Record<string, string | undefined>
   done: number // UX-4: daily progress across games lives here, in Do next's header
   total: number
+  nextResetAt: Date | null // UX-9: the soonest daily reset of a game not resting
+  weekliesLeft: boolean
   onTick: (item: DoNextItem) => Promise<string | null>
   onUntick: (taskId: string, completionIds: string[]) => void
 }) {
@@ -47,6 +50,10 @@ export function DoNext({ data, now, icons, done, total, onTick, onUntick }: {
   const hidden = shown.length - visible.length
 
   const everythingLeft = view === 'essentials' ? doNextItems(data, now, 'everything').length : 0
+  // UX-9: in Everything, a quiet note once the essentials are done and only optional things are left
+  // and once every daily is done while something with a deadline (an endgame mode) is still left
+  const dailiesDone = shown.length > 0 && total > 0 && done >= total && Object.keys(ticked).length === 0
+  const essentialsDone = view === 'everything' && shown.length > 0 && doNextItems(data, now, 'essentials').length === 0 && Object.keys(ticked).length === 0
 
   return (
     <section aria-labelledby="do-next" className="flex flex-col gap-3">
@@ -79,19 +86,25 @@ export function DoNext({ data, now, icons, done, total, onTick, onUntick }: {
       </div>
 
       {shown.length === 0 ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-4 text-sm text-muted">
-          {everythingLeft > 0 ? (
-            <>
-              <span>Essentials done.</span>
-              <Button size="sm" variant="link" onClick={() => choose('everything')}>
-                {everythingLeft} more in Everything
-              </Button>
-            </>
-          ) : (
-            <span>Nothing due right now.</span>
-          )}
-        </div>
+        nextResetAt && (everythingLeft > 0 || (total > 0 && done >= total)) ? (
+          <DoneMoment
+            level={everythingLeft > 0 ? 'essentials' : 'all'}
+            resetAt={nextResetAt}
+            more={everythingLeft}
+            weekliesLeft={weekliesLeft}
+            onMore={() => choose('everything')}
+          />
+        ) : (
+          <div className="rounded-2xl border border-line bg-surface px-5 py-4 text-sm text-muted">Nothing due right now.</div>
+        )
       ) : (
+        <>
+        {(dailiesDone || essentialsDone) && (
+          <p className="flex items-center gap-2 text-sm text-muted">
+            <span className={dailiesDone ? 'text-[#4fd18b]' : 'text-accent'}><CheckIcon size={14} /></span>
+            {dailiesDone ? 'All dailies done · only deadlines are left below' : 'Essentials done · everything below is optional'}
+          </p>
+        )}
         <ul className="flex flex-col rounded-2xl border border-line bg-surface px-4">
           {visible.map((item, index) => {
             const t = ticked[item.task.id]
@@ -151,6 +164,7 @@ export function DoNext({ data, now, icons, done, total, onTick, onUntick }: {
             </li>
           )}
         </ul>
+        </>
       )}
     </section>
   )
