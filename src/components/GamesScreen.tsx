@@ -191,7 +191,9 @@ export default function GamesScreen() {
                   </SheetRow>
                 )}
 
-                <SheetRow level={4} label="Tasks">
+                {/* UX-3: Tasks and Pictures side by side on a wide screen; a full row each while one is open */}
+                <div className={`grid border-t border-line ${tasksOpen || picsOpen ? '' : 'lg:grid-cols-2'}`}>
+                <SheetRow level={4} label="Tasks" className={tasksOpen || picsOpen ? undefined : 'lg:grid-cols-1'}>
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <ul className="flex flex-wrap items-baseline gap-x-5 gap-y-1" aria-label={`${game.name} tasks`}>
                       {counts.map((c) => (
@@ -209,12 +211,12 @@ export default function GamesScreen() {
                   {tasksOpen && <div className="mt-3"><TaskManager game={game} onChanged={refresh} /></div>}
                 </SheetRow>
 
-                <SheetRow level={4} label="Pictures">
+                <SheetRow level={4} label="Pictures" className={tasksOpen || picsOpen ? undefined : 'lg:grid-cols-1 lg:border-t-0 lg:border-l'}>
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <p className="flex items-baseline gap-1.5">
                       <span className="font-display text-lg font-semibold leading-none">{pictureCount}</span>
                       <span className="gc-label">of {MAX_PER_GAME}</span>
-                      <span className="text-xs text-muted">· shown when the Today card wakes</span>
+                      <span className="text-xs text-muted" title="Shown when the Today card wakes">· on Today</span>
                     </p>
                     <Toggle open={picsOpen} onClick={() => setPicsOpenId(picsOpen ? null : game.id)}
                       label={picsOpen ? 'Hide pictures' : 'Manage pictures'} gameName={game.name} />
@@ -225,6 +227,7 @@ export default function GamesScreen() {
                     </div>
                   )}
                 </SheetRow>
+                </div>
 
                 <div className="flex flex-wrap items-center justify-end gap-1 border-t border-line px-2 py-0.5">
                   {game.icon_path && (
@@ -244,14 +247,11 @@ export default function GamesScreen() {
         </section>
 
         <div className="flex min-w-0 flex-col gap-8">
+          {/* UX-3: only while there's a game left to add; the card count says "3 of 3" otherwise */}
+          {!loading && notAdded.length > 0 && (
           <section aria-labelledby="add-game" className="flex flex-col gap-3">
             <h2 id="add-game" className="text-base font-semibold">Add a game</h2>
-            {loading ? null : notAdded.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-muted">
-                Every supported game is added. A game you delete comes back here.
-              </p>
-            ) : (
-              notAdded.map((preset) => {
+            {notAdded.map((preset) => {
                 const chosen = serverChoice[preset.id] ?? preset.defaultServer
                 return (
                   <article key={preset.id} data-game={preset.id} className="gc-set rounded-2xl border border-line bg-surface p-4">
@@ -278,9 +278,9 @@ export default function GamesScreen() {
                     </div>
                   </article>
                 )
-              })
-            )}
+              })}
           </section>
+          )}
 
           {/* STA-5: only for a Genshin game, the one game HoYoLAB's notes can update */}
           {games.some((g) => g.preset_id === 'genshin') && <SyncHelper />}

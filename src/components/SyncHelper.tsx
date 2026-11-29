@@ -78,16 +78,11 @@ export function SyncHelper() {
     <section className="flex flex-col gap-3" aria-labelledby="sync-h">
       <h2 id="sync-h" className="text-base font-semibold">Automatic updates</h2>
       <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+        {/* UX-3: what the helper is doing comes first; the explanation and the terms are folded below */}
         <h3 className="gc-label">Genshin from HoYoLAB</h3>
-        <p className="text-sm text-muted">
-          A small helper on your PC reads your Genshin Real-Time Notes on HoYoLAB every 15 minutes. It updates your
-          Original Resin, and ticks Daily commissions once all four are done and the bonus is claimed. Your HoYoLAB
-          login stays on your PC; GachaCheck never sees it.
-        </p>
-        <p className="text-xs text-muted">
-          Opt-in. HoYoverse&apos;s terms don&apos;t allow unofficial automation, so tools like this are used at your own
-          risk. The helper only reads what HoYoLAB already shows you, and never touches the game.
-        </p>
+        {keys && keys.length === 0 && (
+          <p className="text-sm text-muted">Keep Original Resin and Daily commissions up to date from your PC, without opening GachaCheck.</p>
+        )}
 
         {error && <Notice tone="error">{error}</Notice>}
 
@@ -144,6 +139,21 @@ export function SyncHelper() {
             <Button type="submit" disabled={busy || !label.trim()}>{busy ? 'Making…' : 'Make a helper key'}</Button>
           </form>
         )}
+
+        <details className="text-sm">
+          <summary className="cursor-pointer font-semibold">About the helper</summary>
+          <div className="mt-2 flex flex-col gap-2 text-muted">
+            <p>
+              A small helper on your PC reads your Genshin Real-Time Notes on HoYoLAB every 15 minutes. It updates your
+              Original Resin, and ticks Daily commissions once all four are done and the bonus is claimed. Your HoYoLAB
+              login stays on your PC; GachaCheck never sees it.
+            </p>
+            <p className="text-xs">
+              Opt-in. HoYoverse&apos;s terms don&apos;t allow unofficial automation, so tools like this are used at your own
+              risk. The helper only reads what HoYoLAB already shows you, and never touches the game.
+            </p>
+          </div>
+        </details>
 
         <details className="text-sm">
           <summary className="cursor-pointer font-semibold">How to set up the helper</summary>
