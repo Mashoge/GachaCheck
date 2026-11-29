@@ -126,12 +126,12 @@ export default function TodayPage() {
     setParams((p) => { p.delete('set'); return p }, { replace: true })
   }, [setFor, handledSet, setParams])
   const presetIcons = Object.fromEntries((data?.games ?? []).map((g) => [g.preset_id ?? g.id, icons[g.id]]))
-  // UX-4: Coming up and Week ends sit beside Do next on a wide screen, when either has something to show
+  // UX-4: Coming up sits beside Do next on a wide screen, when it has something to show
   const weekEnds = data ? weekEndGroups(data, now) : []
   // UX-9: the soonest daily reset among games not resting (what the done message points to)
   const awakeCards = today?.cards.filter((c) => !c.skipped) ?? []
   const nextResetAt = awakeCards.length > 0 ? new Date(Math.min(...awakeCards.map((c) => c.resetAt.getTime()))) : null
-  const side = (headline?.comingUp.length ?? 0) > 0 || weekEnds.length > 0
+  const side = (headline?.comingUp.length ?? 0) > 0
   // UX-5: the one deadline on the page that pulses: the closest, in its last hour
   const pulseAt = data
     ? pulseTarget([...doNextItems(data, now, 'everything').map((i) => i.dueAt), ...(headline?.comingUp.map((c) => c.at) ?? []), ...weekEnds.map((g) => g.dueAt)], now)
@@ -153,29 +153,29 @@ export default function TodayPage() {
       {data && (
         <PulseContext.Provider value={pulseAt}>
         <div className={`grid items-start gap-x-6 gap-y-6 ${side ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
-          <DoNext
-            data={data}
-            now={now}
-            icons={icons}
-            done={progress?.done ?? 0}
-            total={progress?.total ?? 0}
-            nextResetAt={nextResetAt}
-            weekliesLeft={weekEnds.length > 0}
-            onTick={(item) => addCompletion(item.task.id, item.periodStart)}
-            onUntick={(taskId, ids) => void removeCompletions(taskId, ids)}
-          />
-          {side && (
-            <div className="flex min-w-0 flex-col gap-6">
-              {headline && <ComingUp state={headline} now={now} icons={presetIcons} />}
-              <WeekEnds
-                data={data}
-                now={now}
-                icons={icons}
-                onTick={(item) => addCompletion(item.task.id, item.periodStart)}
-                onUntick={(taskId, ids) => void removeCompletions(taskId, ids)}
-              />
-            </div>
-          )}
+          {/* UX-11: Do next and, on the last day of the week, Week ends share the main column; Coming up
+              sits beside them, so the two columns end at about the same height */}
+          <div className="flex min-w-0 flex-col gap-6">
+            <DoNext
+              data={data}
+              now={now}
+              icons={icons}
+              done={progress?.done ?? 0}
+              total={progress?.total ?? 0}
+              nextResetAt={nextResetAt}
+              weekliesLeft={weekEnds.length > 0}
+              onTick={(item) => addCompletion(item.task.id, item.periodStart)}
+              onUntick={(taskId, ids) => void removeCompletions(taskId, ids)}
+            />
+            <WeekEnds
+              data={data}
+              now={now}
+              icons={icons}
+              onTick={(item) => addCompletion(item.task.id, item.periodStart)}
+              onUntick={(taskId, ids) => void removeCompletions(taskId, ids)}
+            />
+          </div>
+          {side && headline && <ComingUp state={headline} now={now} icons={presetIcons} />}
         </div>
         </PulseContext.Provider>
       )}

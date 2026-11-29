@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Link } from 'react-router'
 import { ChevronIcon, IconTag } from './ui'
 import { cardDeadline, type Urgency } from '../lib/urgency'
+import { DeadlineTag } from './DeadlineTag'
 import { GameIcon } from './GameIcon'
 import { RosterArt } from './RosterArt'
 import { RosterMotif } from './RosterMotif'
@@ -138,7 +139,8 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
             <span className="sr-only">Open </span>
             {card.name}
           </Link>
-          <span className="gc-reset shrink-0 text-xs text-muted">Reset in {formatDuration(card.resetAt.getTime() - now.getTime())}</span>
+          {/* The tag below says it when the dailies lead (UX-12: once is enough) */}
+          {headline !== 'dailies' && <span className="gc-reset shrink-0 text-xs text-muted">Reset in {formatDuration(card.resetAt.getTime() - now.getTime())}</span>}
           <span aria-hidden="true" className="gc-chev -mr-1 text-muted transition-[color,translate]">
             <ChevronIcon size={16} />
           </span>
@@ -149,7 +151,10 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
           {/* THM-12: when the meter is full, as an icon and the time; above the card's link so hovering it shows the phrase */}
           {tag && (tag.short
             ? <IconTag icon="full" text={tag.short} say={tag.text} tone={tag.tone === 'urgent' ? 'urgent' : undefined} className="relative z-[1]" />
-            : <span className="gc-tag" data-tone={tag.tone}>{tag.text}</span>)}
+            : headline === 'dailies' && m && !card.skipped
+              // UX-12: the reset counts down like every other deadline tag (amber, then a live countdown in the last hour)
+              ? <DeadlineTag at={card.resetAt} now={now} prefix="Reset in" still />
+              : <span className="gc-tag" data-tone={tag.tone}>{tag.text}</span>)}
         </span>
         <span className="gc-hero mt-1.5">
           <span className="gc-numwrap">

@@ -23,7 +23,7 @@ export function DoneMoment({ level, resetAt, more, weekliesLeft, onMore }: {
         <p className="gc-done-title font-display text-lg font-bold leading-tight">{title}</p>
         <p className="text-sm text-muted">
           {text}
-          {level === 'all' && (weekliesLeft ? ' Weeklies are still open in Week ends.' : ` Nothing is needed until the ${formatClock(resetAt)} reset. Go play for fun, or rest.`)}
+          {level === 'all' && (weekliesLeft ? ' Weeklies are still open in Week ends, below.' : ` Nothing is needed until the ${formatClock(resetAt)} reset. Go play for fun, or rest.`)}
         </p>
       </div>
       {level === 'essentials' && more > 0 && (
