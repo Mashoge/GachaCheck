@@ -1,13 +1,17 @@
 // TOD-9: "Do next" on Today: one list of what's left across all games, ticked right there, ordered by what you'd lose.
 //   - every daily not done yet (not optional, not skipped, not a counted "N a week" task)
-//   - weeklies whose weekly reset is within a day, and endgame modes not cleared that end within a day
+//   - endgame modes not cleared that end within a day
+//   - weeklies are not in it: on the last day before the weekly reset they get their own "Week ends" bar
+//     (weekEndGroups below), so a Sunday doesn't bury the dailies under every weekly of every game
 //   - games resting today are left out
 // "Essentials" keeps only what gives premium currency or spends stamina (marked in the presets) and endgame
-// modes (they pay premium currency). A plain weekly isn't essential just because the week ends soon: on a
-// Sunday night that would bury the dailies under every weekly of every game. Pure, so it is unit-tested.
+// modes (they pay premium currency). Pure, so it is unit-tested.
 
 import { isEssentialTask } from '../data/presets'
 import { clockOf, isSkippedNow, isTaskSkipped, isVisible, taskProgress, type Task, type TodayData } from './today'
+
+/** Short game names for the narrow game column in Do next and Week ends */
+export const SHORT: Record<string, string> = { genshin: 'Genshin', wuwa: 'WuWa', nte: 'NTE' }
 
 export const DEADLINE_SOON_MS = 86_400_000 // weeklies and endgame join the list in their last day
 
@@ -35,7 +39,7 @@ export function doNextItems(data: TodayData, now: Date, view: DoNextView): DoNex
     game.tasks.forEach((task) => {
       if (!isVisible(task) || task.optional || isTaskSkipped(task, now) || task.weekly_target != null) return
       const kind = task.category === 'endgame' ? 'endgame' : task.frequency === 'daily' ? 'daily' : task.frequency === 'weekly' ? 'weekly' : null
-      if (!kind) return
+      if (!kind || kind === 'weekly') return
       const p = taskProgress(task, data, clock, now)
       if (!p.period?.end || p.period.start > now || p.doneForNow) return
       const left = p.period.end.getTime() - now.getTime()
@@ -65,4 +69,31 @@ export function doNextItems(data: TodayData, now: Date, view: DoNextView): DoNex
         a.order - b.order,
     )
     .map(({ item }) => item)
+}
+
+export type WeekEndGroup = { gameId: string; presetId: string; gameName: string; dueAt: Date; items: DoNextItem[] }
+
+/** TOD-10: on the last day before a game's weekly reset, its weeklies not done yet (essential ones first).
+ * Games resting today, and counted "N a week" tasks, are left out, like in Do next. */
+export function weekEndGroups(data: TodayData, now: Date): WeekEndGroup[] {
+  const groups: WeekEndGroup[] = []
+  for (const game of data.games) {
+    if (isSkippedNow(game, now)) continue
+    const clock = clockOf(game)
+    const presetId = game.preset_id ?? ''
+    const items: DoNextItem[] = []
+    for (const task of game.tasks) {
+      if (task.frequency !== 'weekly' || task.category === 'endgame') continue
+      if (!isVisible(task) || task.optional || isTaskSkipped(task, now) || task.weekly_target != null) continue
+      const p = taskProgress(task, data, clock, now)
+      if (!p.period?.end || p.period.start > now || p.doneForNow) continue
+      if (p.period.end.getTime() - now.getTime() > DEADLINE_SOON_MS) continue
+      const essential = isEssentialTask(presetId, task.preset_key)
+      items.push({ task, gameId: game.id, presetId, gameName: game.name, periodStart: p.period.start, dueAt: p.period.end, kind: 'weekly', essential })
+    }
+    if (items.length === 0) continue
+    items.sort((a, b) => Number(b.essential) - Number(a.essential))
+    groups.push({ gameId: game.id, presetId, gameName: game.name, dueAt: items[0].dueAt, items })
+  }
+  return groups.sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime())
 }

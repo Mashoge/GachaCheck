@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doNextItems } from './doNext'
+import { doNextItems, weekEndGroups } from './doNext'
 import type { Game, Task, TodayData } from './today'
 
 const MON_NOON = new Date('2026-11-16T12:00:00+08:00')
@@ -36,13 +36,23 @@ describe('Do next (TOD-9)', () => {
     expect(titles(d, MON_NOON)).toEqual(['kept'])
   })
 
-  it('adds weeklies only in their last day', () => {
-    const d = data([game('genshin', [task('Weekly bosses', { frequency: 'weekly' })])])
-    expect(titles(d, MON_NOON)).toEqual([])
-    expect(titles(d, SUN_NOON)).toEqual(['Weekly bosses'])
+  it('leaves weeklies to the Week ends bar, which shows only on the last day', () => {
+    const d = data([
+      game('genshin', [task('Weekly bosses', { frequency: 'weekly' }), task('Done weekly', { frequency: 'weekly' }), task('Counted', { frequency: 'weekly', weekly_target: 5 })]),
+      game('wuwa', [task('Weekly shop', { frequency: 'weekly' }), task('Weekly activity points', { frequency: 'weekly', preset_key: 'weekly-activity' })]),
+      game('nte', [task('NTE weekly', { frequency: 'weekly' })], { skipped_until: '2026-11-23T05:00:00+08:00' }),
+    ], ['Done weekly'])
+    expect(titles(d, SUN_NOON)).toEqual([])
+    expect(weekEndGroups(d, MON_NOON)).toEqual([])
+    const groups = weekEndGroups(d, SUN_NOON)
+    expect(groups.map((g) => [g.gameName, g.items.map((i) => i.task.title)])).toEqual([
+      ['genshin', ['Weekly bosses']],
+      ['wuwa', ['Weekly activity points', 'Weekly shop']], // essential first
+    ])
+    expect(groups[0].dueAt.toISOString()).toBe(new Date('2026-11-23T04:00:00+08:00').toISOString())
   })
 
-  it('keeps only currency, stamina and endgame in Essentials, even when the week ends soon', () => {
+  it('keeps only currency, stamina and endgame in Essentials', () => {
     const d = data([game('genshin', [
       task('Daily commissions', { preset_key: 'commissions' }),
       task('Collect and send expeditions', { preset_key: 'expeditions' }),
@@ -50,13 +60,8 @@ describe('Do next (TOD-9)', () => {
       task('Weekly bosses', { frequency: 'weekly', preset_key: 'weekly-bosses' }),
     ])])
     expect(titles(d, SUN_NOON, 'essentials')).toEqual(['Daily commissions'])
-    // Same deadline (Monday 04:00): essentials first, then dailies before weeklies, then the game's own order
-    expect(titles(d, SUN_NOON, 'everything')).toEqual(['Daily commissions', 'Collect and send expeditions', 'My own task', 'Weekly bosses'])
-  })
-
-  it('counts an essential weekly (WuWa weekly activity: Astrite) in its last day', () => {
-    const d = data([game('wuwa', [task('Weekly activity points', { frequency: 'weekly', preset_key: 'weekly-activity' })])])
-    expect(titles(d, SUN_NOON, 'essentials')).toEqual(['Weekly activity points'])
+    // Essentials first, then the game's own order
+    expect(titles(d, SUN_NOON, 'everything')).toEqual(['Daily commissions', 'Collect and send expeditions', 'My own task'])
   })
 
   it('takes turns between games on the same deadline', () => {

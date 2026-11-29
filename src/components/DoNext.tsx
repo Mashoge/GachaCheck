@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Button, ToggleGroup } from './ui'
 import { GameIcon } from './GameIcon'
 import { Check } from '../pages/game/GameParts'
 import { doNextItems, type DoNextItem, type DoNextView } from '../lib/doNext'
 import { DAILY_RUSH_MS, type TodayData } from '../lib/today'
 import { formatDuration } from '../lib/time'
+import { useUndoableTicks } from '../lib/useUndoableTicks'
+import { SHORT } from '../lib/doNext'
 
 // TOD-9: "Do next" on Today. What's left across all games, soonest loss first, ticked right here
 // (ticking a daily used to mean opening its game page). A tick stays on screen for a few seconds with
 // Undo, so a mis-tap is one click to take back. Essentials / Everything is remembered on this device.
 
 const SHOWN = 5
-const UNDO_MS = 6000
 const VIEW_KEY = 'gc-do-next-view'
-const SHORT: Record<string, string> = { genshin: 'Genshin', wuwa: 'WuWa', nte: 'NTE' }
 
 function readView(): DoNextView {
   try {
@@ -22,8 +22,6 @@ function readView(): DoNextView {
     return 'everything'
   }
 }
-
-type Ticked = { item: DoNextItem; index: number; completionId: string | null }
 
 export function DoNext({ data, now, icons, onTick, onUntick }: {
   data: TodayData
@@ -34,51 +32,16 @@ export function DoNext({ data, now, icons, onTick, onUntick }: {
 }) {
   const [view, setView] = useState<DoNextView>(readView)
   const [open, setOpen] = useState(false)
-  const [ticked, setTicked] = useState<Record<string, Ticked>>({})
-  const timers = useRef(new Map<string, number>())
-  useEffect(() => {
-    const t = timers.current
-    return () => t.forEach((id) => window.clearTimeout(id))
-  }, [])
+  const { ticked, tick, undo, withTicked } = useUndoableTicks(onTick, onUntick)
 
   const choose = (v: DoNextView) => {
     setView(v)
     try { localStorage.setItem(VIEW_KEY, v) } catch { /* only a convenience */ }
   }
 
-  const items = doNextItems(data, now, view)
-  // Just-ticked items stay where they were, checked, until their Undo runs out
-  const shown = [...items]
-  for (const t of Object.values(ticked).sort((a, b) => a.index - b.index)) {
-    if (!shown.some((i) => i.task.id === t.item.task.id)) shown.splice(Math.min(t.index, shown.length), 0, t.item)
-  }
+  const shown = withTicked(doNextItems(data, now, view))
   const visible = open ? shown : shown.slice(0, SHOWN)
   const hidden = shown.length - visible.length
-
-  const forget = (taskId: string) => {
-    window.clearTimeout(timers.current.get(taskId))
-    timers.current.delete(taskId)
-    setTicked((s) => {
-      const rest = { ...s }
-      delete rest[taskId]
-      return rest
-    })
-  }
-
-  const tick = async (item: DoNextItem, index: number) => {
-    const id = item.task.id
-    setTicked((s) => ({ ...s, [id]: { item, index, completionId: null } }))
-    timers.current.set(id, window.setTimeout(() => forget(id), UNDO_MS))
-    const completionId = await onTick(item)
-    if (!completionId) return forget(id)
-    setTicked((s) => (s[id] ? { ...s, [id]: { ...s[id], completionId } } : s))
-  }
-
-  const undo = (taskId: string) => {
-    const t = ticked[taskId]
-    if (t?.completionId) onUntick(taskId, [t.completionId])
-    forget(taskId)
-  }
 
   const everythingLeft = view === 'essentials' ? doNextItems(data, now, 'everything').length : 0
 

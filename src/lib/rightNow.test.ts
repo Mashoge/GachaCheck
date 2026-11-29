@@ -26,7 +26,37 @@ describe('Right now headline', () => {
 
   it('leads with a full meter', () => {
     const r = rightNow([genshin({ meter: meter('Resin', null, true) })], [item('genshin', 'Genshin Impact', 'full', 0, { subject: 'Resin' })], NOW)
-    expect(r).toEqual({ tone: 'urgent', text: 'Resin is full', detail: 'Genshin Impact · nothing else is close' })
+    expect(r).toMatchObject({ tone: 'urgent', text: 'Resin is full', detail: 'Genshin Impact · nothing else urgent' })
+  })
+
+  it('lists what else comes up within a day, from any game, under the sentence (TOD-11)', () => {
+    const r = rightNow(
+      [genshin({ meter: meter('Resin', null, true) }), wuwa({ meter: meter('Waveplates', 220) }), card('nte', 'Neverness to Everness', { meter: meter('Character Pixels', 2100) })],
+      [
+        item('genshin', 'Genshin Impact', 'full', 0, { subject: 'Resin' }),
+        item('genshin', 'Genshin Impact', 'event', 281, { subject: 'Stress Block Smashing Project' }),
+        item('wuwa', 'Wuthering Waves', 'dailies', 281, { count: 3 }), // dailies stay in Do next
+        item('wuwa', 'Wuthering Waves', 'endgame', 60 * 30, { subject: 'Tower of Adversity' }), // more than a day away
+      ],
+      NOW,
+    )!
+    expect(r.text).toBe('Resin is full')
+    expect(r.detail).toBe('Genshin Impact · nothing else urgent')
+    expect(r.comingUp.map((c) => [c.presetId, c.text])).toEqual([
+      ['wuwa', 'WuWa Waveplates fill'],
+      ['genshin', 'Stress Block Smashing Project ends'],
+    ])
+    expect(r.moreComingUp).toBe(0)
+  })
+
+  it('leaves out of Coming up what the sentence already names', () => {
+    const r = rightNow(
+      [genshin()],
+      [item('genshin', 'Genshin Impact', 'event', 60, { subject: 'Soon event' }), item('genshin', 'Genshin Impact', 'event', 300, { subject: 'Later event' })],
+      NOW,
+    )!
+    expect(r.text).toBe('Soon event ends in 1h')
+    expect(r.comingUp.map((c) => c.text)).toEqual(['Later event ends'])
   })
 
   it('treats a meter capping within the hour as urgent, and names what comes after', () => {
@@ -64,7 +94,7 @@ describe('Right now headline', () => {
   })
 
   it('says all clear with nothing coming up', () => {
-    expect(rightNow([genshin()], [], NOW)).toEqual({ tone: 'clear', text: 'All clear', detail: 'Dailies done · nothing coming up' })
+    expect(rightNow([genshin()], [], NOW)).toMatchObject({ tone: 'clear', text: 'All clear', detail: 'Dailies done · nothing coming up' })
   })
 
   it('leaves out games resting today', () => {
@@ -120,7 +150,7 @@ describe('Right now headline', () => {
       ],
       NOW,
     )!
-    expect(r).toEqual({ tone: 'urgent', text: '3 meters are full', detail: 'Genshin Resin, WuWa Waveplates, NTE Character Pixels · nothing else is close' })
+    expect(r).toMatchObject({ tone: 'urgent', text: '3 meters are full', detail: 'Genshin Resin, WuWa Waveplates, NTE Character Pixels · nothing else urgent' })
   })
 
   describe('estimated meters (no sync for WuWa and NTE)', () => {
@@ -129,7 +159,7 @@ describe('Right now headline', () => {
 
     it('says "should be full" and when it was last set', () => {
       const r = rightNow([wuwa({ meter: old('Waveplates', null, true, 28) })], [item('wuwa', 'Wuthering Waves', 'full', 0, { subject: 'Waveplates' })], NOW)
-      expect(r).toEqual({ tone: 'urgent', text: 'Waveplates should be full', detail: 'Wuthering Waves · estimate, last set 1d 4h ago · nothing else is close' })
+      expect(r).toMatchObject({ tone: 'urgent', text: 'Waveplates should be full', detail: 'Wuthering Waves · estimate, last set 1d 4h ago · nothing else urgent' })
     })
 
     it('stays sure about a fresh value, like synced Resin', () => {
@@ -149,7 +179,7 @@ describe('Right now headline', () => {
         NOW,
       )!
       expect(r.text).toBe('Resin and Waveplates are full')
-      expect(r.detail).toBe('Genshin · WuWa · WuWa estimated · nothing else is close')
+      expect(r.detail).toBe('Genshin · WuWa · WuWa estimated · nothing else urgent')
     })
 
     it('says "estimates" once when every full meter is a guess', () => {
@@ -158,7 +188,7 @@ describe('Right now headline', () => {
         [item('nte', 'Neverness to Everness', 'full', 0, { subject: 'Character Pixels' }), item('wuwa', 'Wuthering Waves', 'full', 0, { subject: 'Waveplates' })],
         NOW,
       )!
-      expect(r).toEqual({ tone: 'urgent', text: 'Character Pixels and Waveplates should be full', detail: 'NTE · WuWa estimates · nothing else is close' })
+      expect(r).toMatchObject({ tone: 'urgent', text: 'Character Pixels and Waveplates should be full', detail: 'NTE · WuWa estimates · nothing else urgent' })
     })
   })
 })

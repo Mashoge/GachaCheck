@@ -3,12 +3,13 @@ import { Link, useSearchParams } from 'react-router'
 import SpendPrompt from '../components/SpendPrompt'
 import { MeterQuick } from '../components/MeterQuick'
 import { DEFAULT_SPENDS, spendButtons } from '../data/presets'
-import { Button, Card, CheckIcon, Loading, Notice, PageTitle, RestIcon, TagLegend } from '../components/ui'
+import { Button, CheckIcon, Loading, Notice, PageTitle, RestIcon, TagLegend } from '../components/ui'
 import { buildToday, clockOf, dailiesLeft, leftByReset, useTodayData } from '../lib/today'
 import { dailyPeriod, formatClock, formatDuration } from '../lib/time'
 import { useBulkUndo } from '../components/bulkUndo/useBulkUndo'
 import { useNow } from '../lib/useNow'
 import { TodayCard } from '../components/TodayCard'
+import { WeekEnds } from '../components/WeekEnds'
 import { useGameFonts } from '../lib/gameFonts'
 import { useCharacterImages } from '../lib/useCharacterImages'
 import { useMedia } from '../lib/useMedia'
@@ -19,9 +20,6 @@ import { rightNow } from '../lib/rightNow'
 import { RightNowLine } from '../components/RightNowLine'
 import { DoNext } from '../components/DoNext'
 
-// Small colour cue per game; the only game-specific colour in the neutral look.
-const DOT: Record<string, string> = { genshin: 'bg-game-genshin', wuwa: 'bg-game-wuwa', nte: 'bg-game-nte' }
-const dot = (presetId: string) => DOT[presetId] ?? 'bg-muted'
 // STA-7: how long a spend from a Today card can be undone
 const UNDO_MS = 8000
 
@@ -143,9 +141,24 @@ export default function TodayPage() {
             {now.toLocaleDateString([], { weekday: 'long' })} · {formatClock(now)}
           </span>
         </div>
-        {headline && <RightNowLine state={headline} />}
+        {headline && (
+          <RightNowLine
+            state={headline}
+            now={now}
+            icons={Object.fromEntries((data?.games ?? []).map((g) => [g.preset_id ?? g.id, icons[g.id]]))}
+          />
+        )}
         {data && (
           <DoNext
+            data={data}
+            now={now}
+            icons={icons}
+            onTick={(item) => addCompletion(item.task.id, item.periodStart)}
+            onUntick={(taskId, ids) => void removeCompletions(taskId, ids)}
+          />
+        )}
+        {data && (
+          <WeekEnds
             data={data}
             now={now}
             icons={icons}
@@ -183,7 +196,7 @@ export default function TodayPage() {
 
       {today && (
         <div className="flex flex-col gap-6">
-          {/* Your games come first on wider screens; on a phone the short attention list comes first */}
+          {/* TOD-10: Needs attention is gone: Right now, Do next and Week ends say the same, higher up */}
           <section aria-labelledby="g-h" className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h2 id="g-h" className="text-base font-semibold">Your games</h2>
@@ -285,37 +298,6 @@ export default function TodayPage() {
             </div>
           </section>
 
-          <section aria-labelledby="na-h" className="flex flex-col gap-2.5 max-md:order-first">
-            <div className="flex items-baseline justify-between">
-              <h2 id="na-h" className="text-base font-semibold">Needs attention</h2>
-              <span className="text-xs text-muted">Next 24 hours</span>
-            </div>
-            {today.attention.length === 0 ? (
-              <Card as="p" padding="md" className="text-sm text-muted">
-                Nothing urgent. You're all caught up.
-              </Card>
-            ) : (
-              <Card as="ul" padding="none" className="overflow-hidden">
-                {today.attention.map((item, i) => {
-                  const ms = item.at.getTime() - now.getTime()
-                  return (
-                    <li key={item.key} className={i > 0 ? 'border-t border-line' : ''}>
-                      <Link to={`/game/${item.presetId}`} className="flex min-h-13 items-center gap-3 px-4 py-2 hover:bg-raised">
-                        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${dot(item.presetId)}`} />
-                        <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-4">
-                          <span className="text-sm font-medium">{item.title}</span>
-                          <span className="text-xs text-muted md:ml-auto md:w-48 md:text-sm">{item.gameName}</span>
-                        </span>
-                        <span className="shrink-0 md:w-24 md:text-right">
-                          <span className="gc-tag" data-tone={item.urgent || ms <= 0 ? 'urgent' : undefined}>{formatDuration(ms)}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  )
-                })}
-              </Card>
-            )}
-          </section>
         </div>
       )}
     </div>
