@@ -11,7 +11,6 @@ import type { CharacterImage } from '../lib/characterImages'
 
 // THM-8: one Today card. The same structure for every game; the look comes from index.css
 // (.gc-card). The body opens the game; the footer (actions, from TodayPage) sits outside the link.
-const MAX_PIPS = 10
 const RIPPLE: Record<string, string> = { genshin: '#f3d48f', wuwa: '#ffffff', nte: '#ffffff' }
 
 type Tone = 'urgent' | 'rest' | undefined
@@ -153,7 +152,7 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
         <span className="gc-sub mt-2 text-xs text-muted">{sub}</span>
         {headline === 'meter' && meterActions}
 
-        <span aria-hidden="true" className="gc-rule mt-3.5 mb-2.5" />
+        {(meterRow || card.note || card.hasEndgame) && <span aria-hidden="true" className="gc-rule mt-3.5 mb-2.5" />}
         {meterRow ? (
           <>
             <Row label={m.name}>
@@ -162,21 +161,9 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
             {/* When the dailies lead, the meter's buttons sit with its row */}
             {meterActions && <div className="-mt-2 mb-1">{meterActions}</div>}
           </>
-        ) : headline === 'meter' && card.dailyTotal > 0 && (
-          <Row label="Dailies">
-            {card.dailyTotal <= MAX_PIPS && (
-              <span aria-hidden="true" className="gc-pips min-w-0 flex-1 overflow-hidden">
-                {Array.from({ length: card.dailyTotal }, (_, i) => <i key={i} data-on={i < card.dailyDone ? '' : undefined} />)}
-              </span>
-            )}
-            <span className="gc-val ml-auto shrink-0 whitespace-nowrap">{card.skipped ? 'Resting' : allDailies ? 'All done' : `${card.dailyDone}/${card.dailyTotal}`}</span>
-          </Row>
-        )}
-        {card.weeklyTotal > 0 && (
-          <Row label="This week">
-            <span className="text-sm">{weekDone ? 'All done' : `${card.weeklyDone}/${card.weeklyTotal}`}</span>
-          </Row>
-        )}
+        ) : null}
+        {/* UX-4: no Dailies or This week rows: Do next and Week ends list those. The card is the meter's
+            and endgame's; the dailies take over only in their last hours (above) */}
         {card.note ? (
           <span className="gc-end mt-2 flex items-center justify-between gap-3 py-2">
             <span className="min-w-0 text-sm font-semibold">

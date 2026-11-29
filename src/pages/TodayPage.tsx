@@ -4,12 +4,14 @@ import SpendPrompt from '../components/SpendPrompt'
 import { MeterQuick } from '../components/MeterQuick'
 import { DEFAULT_SPENDS, spendButtons } from '../data/presets'
 import { Button, CheckIcon, Loading, Notice, PageTitle, RestIcon, TagLegend } from '../components/ui'
-import { buildToday, clockOf, dailiesLeft, leftByReset, useTodayData } from '../lib/today'
-import { dailyPeriod, formatClock, formatDuration } from '../lib/time'
+import { buildToday, clockOf, dailiesLeft, useTodayData } from '../lib/today'
+import { dailyPeriod, formatClock } from '../lib/time'
 import { useBulkUndo } from '../components/bulkUndo/useBulkUndo'
 import { useNow } from '../lib/useNow'
 import { TodayCard } from '../components/TodayCard'
 import { WeekEnds } from '../components/WeekEnds'
+import { ComingUp } from '../components/ComingUp'
+import { weekEndGroups } from '../lib/doNext'
 import { useGameFonts } from '../lib/gameFonts'
 import { useCharacterImages } from '../lib/useCharacterImages'
 import { useMedia } from '../lib/useMedia'
@@ -121,16 +123,9 @@ export default function TodayPage() {
     if (!setFor || handledSet !== setFor) return
     setParams((p) => { p.delete('set'); return p }, { replace: true })
   }, [setFor, handledSet, setParams])
-  const leftOverall = progress ? progress.total - progress.done : 0
-  // What's left, split by when it resets: games can reset at different hours (NTE an hour after
-  // Genshin and WuWa in Asia), so one "next reset" would only be true for some of them
-  const resets = today ? leftByReset(today.cards) : []
-  const until = (at: Date) => formatDuration(at.getTime() - now.getTime())
-  const leftLabel = leftOverall === 0
-    ? 'All done today'
-    : resets.length <= 1
-      ? `${leftOverall} left${resets[0] ? ` · reset in ${until(resets[0].at)}` : ''}`
-      : resets.map((r, i) => `${r.left}${i === 0 ? ' left' : ''} in ${until(r.at)}`).join(' · ')
+  const presetIcons = Object.fromEntries((data?.games ?? []).map((g) => [g.preset_id ?? g.id, icons[g.id]]))
+  // UX-4: Coming up and Week ends sit beside Do next on a wide screen, when either has something to show
+  const side = !!data && ((headline?.comingUp.length ?? 0) > 0 || weekEndGroups(data, now).length > 0)
 
   return (
     <div className="flex flex-col gap-6">
@@ -141,55 +136,35 @@ export default function TodayPage() {
             {now.toLocaleDateString([], { weekday: 'long' })} · {formatClock(now)}
           </span>
         </div>
-        {headline && (
-          <RightNowLine
-            state={headline}
-            now={now}
-            icons={Object.fromEntries((data?.games ?? []).map((g) => [g.preset_id ?? g.id, icons[g.id]]))}
-          />
-        )}
-        {data && (
+        {headline && <RightNowLine state={headline} />}
+      </header>
+
+      {/* UX-4: one home for each thing. Daily progress lives in Do next's header; reset times in its rows */}
+      {data && (
+        <div className={`grid items-start gap-x-6 gap-y-6 ${side ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
           <DoNext
             data={data}
             now={now}
             icons={icons}
+            done={progress?.done ?? 0}
+            total={progress?.total ?? 0}
             onTick={(item) => addCompletion(item.task.id, item.periodStart)}
             onUntick={(taskId, ids) => void removeCompletions(taskId, ids)}
           />
-        )}
-        {data && (
-          <WeekEnds
-            data={data}
-            now={now}
-            icons={icons}
-            onTick={(item) => addCompletion(item.task.id, item.periodStart)}
-            onUntick={(taskId, ids) => void removeCompletions(taskId, ids)}
-          />
-        )}
-        {progress && progress.total > 0 && (
-          <section aria-labelledby="overall-daily-progress" className="flex flex-col gap-1">
-            <h2 id="overall-daily-progress" className="gc-label">Daily progress</h2>
-            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-              <span className="font-display text-3xl leading-none font-bold tabular-nums">
-                {progress.done}
-                <span className="ml-1.5 font-sans text-sm font-semibold text-muted">of {progress.total} done</span>
-              </span>
-              <span className="gc-tag">{leftLabel}</span>
+          {side && (
+            <div className="flex min-w-0 flex-col gap-6">
+              {headline && <ComingUp state={headline} now={now} icons={presetIcons} />}
+              <WeekEnds
+                data={data}
+                now={now}
+                icons={icons}
+                onTick={(item) => addCompletion(item.task.id, item.periodStart)}
+                onUntick={(taskId, ids) => void removeCompletions(taskId, ids)}
+              />
             </div>
-            <div
-              role="progressbar"
-              aria-label="Daily progress across all games"
-              aria-valuemin={0}
-              aria-valuemax={progress.total}
-              aria-valuenow={progress.done}
-              aria-valuetext={`${progress.done} of ${progress.total} daily tasks done`}
-              className="gc-slant-bar mt-2"
-            >
-              <i aria-hidden="true" style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }} />
-            </div>
-          </section>
-        )}
-      </header>
+          )}
+        </div>
+      )}
 
       {loading && <Loading>Loading your games…</Loading>}
       {error && <Notice tone="error" size="md">{error}</Notice>}
@@ -199,7 +174,7 @@ export default function TodayPage() {
           {/* TOD-10: Needs attention is gone: Right now, Do next and Week ends say the same, higher up */}
           <section aria-labelledby="g-h" className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h2 id="g-h" className="text-base font-semibold">Your games</h2>
+              <h2 id="g-h" className="gc-label">Your games</h2>
               {/* THM-12: the key to the stamina tag's icon */}
               {today.cards.some((c) => c.meter && !c.skipped) && <TagLegend icons={['full']} />}
             </div>

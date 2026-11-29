@@ -23,10 +23,12 @@ function readView(): DoNextView {
   }
 }
 
-export function DoNext({ data, now, icons, onTick, onUntick }: {
+export function DoNext({ data, now, icons, done, total, onTick, onUntick }: {
   data: TodayData
   now: Date
   icons: Record<string, string | undefined>
+  done: number // UX-4: daily progress across games lives here, in Do next's header
+  total: number
   onTick: (item: DoNextItem) => Promise<string | null>
   onUntick: (taskId: string, completionIds: string[]) => void
 }) {
@@ -47,10 +49,25 @@ export function DoNext({ data, now, icons, onTick, onUntick }: {
 
   return (
     <section aria-labelledby="do-next" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="do-next" className="gc-label">
-          Do next
-        </h2>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <h2 id="do-next" className="gc-label">Do next</h2>
+          {total > 0 && (
+            <>
+              <span className="shrink-0 text-xs text-muted tabular-nums">{done} of {total} dailies</span>
+              <div
+                role="progressbar"
+                aria-label="Dailies done across all games"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={done}
+                className="gc-slant-bar w-full max-w-40"
+              >
+                <i aria-hidden="true" style={{ width: `${Math.round((done / total) * 100)}%` }} />
+              </div>
+            </>
+          )}
+        </div>
         <ToggleGroup
           label="Which tasks to show"
           shape="segmented"

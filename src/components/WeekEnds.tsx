@@ -32,7 +32,7 @@ export function WeekEnds({ data, now, icons, onTick, onUntick }: {
 
   return (
     <section aria-labelledby="week-ends" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
         <h2 id="week-ends" className="gc-label">Week ends</h2>
         <span className="text-xs text-muted">Weeklies reset in {formatDuration(soonest - now.getTime())}</span>
       </div>
@@ -54,13 +54,16 @@ export function WeekEnds({ data, now, icons, onTick, onUntick }: {
                 <GameIcon presetId={g.presetId} url={icons[g.gameId]} size={20} />
                 <span className="min-w-0 flex-1 text-sm font-semibold">{SHORT[g.presetId] ?? g.gameName}</span>
                 <span className="gc-tag">{left === 0 ? 'All done' : `${left} left`}</span>
-                <span className="hidden w-24 text-right text-xs text-muted sm:block">{formatDuration(g.dueAt.getTime() - now.getTime())}</span>
+                {/* The header says when the soonest reset is; a row says its own only when it's later (NTE) */}
+                {g.dueAt.getTime() - soonest > 60_000 && (
+                  <span className="text-xs text-muted">{formatDuration(g.dueAt.getTime() - now.getTime())}</span>
+                )}
                 <span aria-hidden="true" className={`text-muted transition-transform ${open ? 'rotate-90' : ''}`}>
                   <ChevronIcon size={16} />
                 </span>
               </button>
               {open && (
-                <ul id={panel} aria-label={`${g.gameName} weeklies left`} className="mb-2 flex flex-col border-t border-line pl-8">
+                <ul id={panel} aria-label={`${g.gameName} weeklies left`} className="mb-2 flex flex-col border-t border-line pl-2">
                   {items.map((item, index) => {
                     const t = ticked[item.task.id]
                     return (

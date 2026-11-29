@@ -20,7 +20,7 @@ export const CAP_SOON_MS = 3_600_000 // a meter capping within an hour counts as
 export const COMING_UP_MS = 86_400_000
 const COMING_UP_SHOWN = 3
 
-export type ComingUp = { key: string; presetId: string; kind: 'cap' | 'endgame' | 'event'; text: string; at: Date; urgent: boolean }
+export type ComingUp = { key: string; presetId: string; kind: 'cap' | 'endgame' | 'event'; text: string; at: Date; urgent: boolean; estimate: boolean }
 export type RightNow = { tone: 'urgent' | 'soon' | 'clear'; text: string; detail: string; comingUp: ComingUp[]; moreComingUp: number }
 
 type Item = {
@@ -79,9 +79,10 @@ export function rightNow(cards: GameCard[], attention: AttentionItem[], now: Dat
     key: `${i.presetId}:${i.kind}:${i.subject}:${n}`,
     presetId: i.presetId,
     kind: i.kind,
-    text: i.kind === 'cap' ? `${i.short} ${i.subject} ${verb(i, plural(i.subject) ? 'fill' : 'fills')}` : i.kind === 'endgame' ? `${i.subject} resets` : `${i.subject} ends`,
+    text: i.kind === 'cap' ? `${i.short} ${i.subject} full` : i.kind === 'endgame' ? `${i.subject} resets` : `${i.subject} ends`,
     at: i.at,
     urgent: i.at.getTime() - t <= DAILY_RUSH_MS,
+    estimate: i.stale !== null,
   }))
   const { tone, text, detail } = lead
   return { tone, text, detail, comingUp, moreComingUp: all.length - comingUp.length }

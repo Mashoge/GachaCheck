@@ -43,7 +43,7 @@ describe('Right now headline', () => {
     expect(r.text).toBe('Resin is full')
     expect(r.detail).toBe('Genshin Impact · nothing else urgent')
     expect(r.comingUp.map((c) => [c.presetId, c.text])).toEqual([
-      ['wuwa', 'WuWa Waveplates fill'],
+      ['wuwa', 'WuWa Waveplates full'],
       ['genshin', 'Stress Block Smashing Project ends'],
     ])
     expect(r.moreComingUp).toBe(0)
