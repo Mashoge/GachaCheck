@@ -1375,7 +1375,10 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 .gc-card[data-game="genshin"][data-awake] .gc-end::before { opacity: 1; }
 .gc-card[data-game="genshin"][data-awake] .gc-endtime { color: #f8cb2a; }
 .gc-card[data-game="genshin"][data-awake] .gc-foot { border-color: #ffffff14; background: #121731; }
-.gc-card[data-game="genshin"][data-awake] .gc-foot .gc-main { background: #ece5d8; color: #4a5265; border-color: #ece5d8; border-radius: 99px; }
+/* UX-24: the bulk tick keeps its game's shape on hover but stays an outline: it is a quick action, not the
+   thing the card should shout about */
+.gc-card[data-game="genshin"][data-awake] .gc-foot .gc-main { background: transparent; color: #ece5d8; border-color: #dabf8699; border-radius: 99px; }
+.gc-card[data-game="genshin"][data-awake] .gc-foot .gc-main:hover { background: #ece5d81a; border-color: #ece5d8; }
 .gc-card[data-game="genshin"][data-awake] .gc-spin { animation: gc-spin 30s linear infinite; }
 
 /* WuWa: slate and frost, a hairline frame drawing in, pale-gold numerals, a tick meter, white pills */
@@ -1403,7 +1406,8 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 .gc-card[data-game="wuwa"][data-awake] .gc-val { color: #fdfdbd; }
 .gc-card[data-game="wuwa"][data-awake] .gc-endtime { color: #fed07a; }
 .gc-card[data-game="wuwa"][data-awake] .gc-foot { border-color: #ffffff1a; background: #20242b; }
-.gc-card[data-game="wuwa"][data-awake] .gc-foot .gc-main { background: #f4f6f7; color: #111; border-color: #f4f6f7; border-radius: 99px; }
+.gc-card[data-game="wuwa"][data-awake] .gc-foot .gc-main { background: transparent; color: #f4f6f7; border-color: #f4f6f766; border-radius: 99px; }
+.gc-card[data-game="wuwa"][data-awake] .gc-foot .gc-main:hover { background: #f4f6f71a; border-color: #f4f6f7; }
 .gc-card[data-game="wuwa"][data-awake] .gc-drift { animation: gc-drift 5s ease-in-out infinite alternate; }
 
 /* NTE: charcoal, a slanted watermark of our own words, a ticker that spells the status, pink, italic snap,
@@ -1423,17 +1427,17 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 .gc-card[data-game="nte"][data-awake] .gc-tag:not([data-tone]) { background: #2e2e2e; color: #fff; }
 .gc-card[data-game="nte"][data-awake] .gc-tag[data-tone="urgent"] { background: #6f354e; color: #ffd0e2; box-shadow: inset 0 0 0 2px #ff3d88; }
 .gc-card[data-game="nte"][data-awake] .gc-num { color: #fff; }
-.gc-card[data-game="nte"][data-awake] .gc-meter > i { background: #2ca5f9; }
+.gc-card[data-game="nte"][data-awake] .gc-meter > i { background: #ff3d88; box-shadow: 0 0 10px #ff3d8866; }
 .gc-card[data-game="nte"][data-awake] .gc-pips > i { transform: none; border-radius: 99px; width: 16px; }
 .gc-card[data-game="nte"][data-awake] .gc-pips > i[data-on] { background: #ff3d88; }
 .gc-card[data-game="nte"][data-awake] .gc-val { font-style: italic; color: #ff3d88; }
-.gc-card[data-game="nte"] .gc-end::before { background: #e7e0da; border-radius: 99px; inset: 0 -6px; }
+.gc-card[data-game="nte"] .gc-end::before { background: linear-gradient(90deg, #ff3d8826, transparent 70%); border-left: 3px solid #ff3d88; border-radius: 4px; inset: 0 -6px; }
 .gc-card[data-game="nte"][data-awake] .gc-end::before { opacity: 1; }
-.gc-card[data-game="nte"][data-awake] .gc-end { color: #1a1a1a; text-shadow: none; }
-.gc-card[data-game="nte"][data-awake] .gc-endsub { color: #3b3b3b; }
-.gc-card[data-game="nte"][data-awake] .gc-endtime { font-style: italic; color: #1a1a1a; }
+.gc-card[data-game="nte"][data-awake] .gc-end { padding-left: 6px; }
+.gc-card[data-game="nte"][data-awake] .gc-endtime { font-style: italic; color: #ff3d88; }
 .gc-card[data-game="nte"][data-awake] .gc-foot { background: #1a1a1a; }
-.gc-card[data-game="nte"][data-awake] .gc-foot .gc-main { background: #d6d6d6; color: #111; border-color: #d6d6d6; border-radius: 99px; }
+.gc-card[data-game="nte"][data-awake] .gc-foot .gc-main { background: transparent; color: #f2f2f2; border-color: #ff3d8866; border-radius: 99px; font-style: italic; }
+.gc-card[data-game="nte"][data-awake] .gc-foot .gc-main:hover { background: #ff3d881a; border-color: #ff3d88; }
 .gc-sweep { inset: 0; z-index: 3; background: linear-gradient(135deg, #ff3d88d0, #ff3d8840); clip-path: polygon(0 100%, 0 100%, 0 100%); }
 .gc-lines { inset: 0; z-index: 3; opacity: 0; background: repeating-linear-gradient(135deg, transparent 0 50px, #fff 50px 52px, transparent 52px 130px); }
 .gc-card[data-awake] .gc-sweep { animation: gc-sweep 0.55s ease-out forwards; }
