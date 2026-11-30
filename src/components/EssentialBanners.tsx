@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Button, CheckIcon } from './ui'
 import { GameIcon } from './GameIcon'
-import { RosterMotif } from './RosterMotif'
 import { DeadlineTag } from './DeadlineTag'
 import { SHORT, type DoNextItem, type EssentialGroup } from '../lib/doNext'
 import { useUndoableTicks } from '../lib/useUndoableTicks'
@@ -86,14 +85,21 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
             data-done={done ? '' : undefined}
             data-urgency={urgency === 'calm' ? undefined : urgency}
             aria-label={`${g.gameName} essentials${done ? ', done' : `, ${g.left} left`}`}
-            className="gc-ecol relative isolate flex min-h-64 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface"
+            className="gc-ecol relative isolate flex min-h-56 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface"
             style={{ '--gc': `var(--color-game-${g.presetId}, var(--color-accent))` } as CSSProperties}
           >
-            <RosterMotif game={g.presetId} urgency={urgency} left={(g.dueAt.getTime() - now.getTime()) / 10_800_000} />
-            <div className="flex items-center gap-2 px-4 pt-4">
+            {/* UX-19: a to-do slip, not a second game card: the game shows only as a coloured edge and its
+                icon (the motifs stay on the game cards below); a ring fills as you tick */}
+            <span aria-hidden="true" className="gc-ecol-edge" />
+            <div className="flex items-center gap-2.5 px-4 pt-4">
               <GameIcon presetId={g.presetId} url={icons[g.gameId]} size={22} />
-              <h3 className="min-w-0 truncate font-semibold">{SHORT[g.presetId] ?? g.gameName}</h3>
-              {!done && <span className="ml-auto shrink-0 text-xs text-muted">{g.left} left</span>}
+              <div className="flex min-w-0 flex-1 flex-col">
+                <h3 className="truncate font-semibold leading-tight">{SHORT[g.presetId] ?? g.gameName}</h3>
+                {!done && (urgency === 'calm'
+                  ? <span className="text-xs text-muted">Resets in {formatDuration(g.dueAt.getTime() - now.getTime())}</span>
+                  : <span className="mt-1"><DeadlineTag at={g.dueAt} now={now} prefix="Reset in" /></span>)}
+              </div>
+              {!done && <ProgressRing done={g.chips.length - g.left} total={g.chips.length} />}
             </div>
             {done ? (
               // The game's "Done!": a check, and Undo while the last tick can still be taken back
@@ -107,20 +113,19 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
               </div>
             ) : (
               <>
-                <div className="px-4 pt-2"><DeadlineTag at={g.dueAt} now={now} prefix="Reset in" /></div>
-                <ul className="flex flex-1 flex-col gap-2 px-3 py-3">
+                <ul className="flex flex-1 flex-col px-2 pt-3 pb-2">
                   {g.chips.map((c, index) => {
                     const t = ticked[c.item.task.id]
                     const isDone = c.done || !!t
                     return (
-                      <li key={c.item.task.id} className="flex items-center">
+                      <li key={c.item.task.id} className="flex items-center border-t border-line/60 first:border-t-0">
                         <button
                           type="button"
                           aria-pressed={isDone}
                           disabled={c.item.kind === 'endgame' && isDone}
                           onClick={() => (isDone ? untick(c) : void tick(c.item, index))}
                           title={isDone ? 'Tap again to untick' : undefined}
-                          className="gc-echip flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm disabled:cursor-default"
+                          className="gc-echip flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm disabled:cursor-default"
                           data-done={isDone ? '' : undefined}
                         >
                           <span className="gc-echip-box grid size-4 shrink-0 place-items-center rounded-[5px] border">{isDone && <CheckIcon size={12} />}</span>
@@ -202,5 +207,20 @@ function AllEssentialsDone({ groups, icons, more, onMore, fromHeight, onUndo }: 
         )}
       </div>
     </div>
+  )
+}
+
+/** How many of a game's essentials are ticked, as a small ring with the count inside */
+function ProgressRing({ done, total }: { done: number; total: number }) {
+  const r = 15
+  const c = 2 * Math.PI * r
+  return (
+    <span className="gc-ering relative grid size-10 shrink-0 place-items-center" role="img" aria-label={`${done} of ${total} done`}>
+      <svg viewBox="0 0 36 36" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
+        <circle cx="18" cy="18" r={r} className="gc-ering-track" />
+        <circle cx="18" cy="18" r={r} className="gc-ering-fill" strokeDasharray={c} strokeDashoffset={c * (1 - (total ? done / total : 0))} />
+      </svg>
+      <span className="text-[11px] font-semibold tabular-nums">{done}/{total}</span>
+    </span>
   )
 }

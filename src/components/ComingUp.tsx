@@ -18,10 +18,9 @@ export function ComingUp({ state, now, icons }: { state: RightNow; now: Date; ic
           <li key={c.key} className="border-b border-line last:border-0">
             <Link to={c.kind === 'event' ? '/events' : `/game/${c.presetId}`} className="flex min-h-12 items-center gap-3 hover:text-ink">
               <GameIcon presetId={c.presetId} url={icons[c.presetId]} size={20} />
-              <span className="min-w-0 flex-1 text-sm">
-                {c.text}
-                {c.estimate && <span className="ml-1.5 text-xs text-muted">estimate</span>}
-              </span>
+              {/* UX-19: one line per row; "est." sits by the time it qualifies, not mid-sentence */}
+              <span className="min-w-0 flex-1 truncate text-sm" title={c.text}>{c.text}</span>
+              {c.estimate && <span className="shrink-0 text-xs text-muted" title="Estimated from the last value you set">est.</span>}
               <DeadlineTag at={c.at} now={now} className="shrink-0" />
             </Link>
           </li>
