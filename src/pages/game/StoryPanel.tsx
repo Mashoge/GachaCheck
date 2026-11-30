@@ -1,43 +1,48 @@
-import { useEffect, useState } from 'react'
-import { STORIES, type GameStory } from '../../data/story'
-import { messageOf } from '../../lib/errors'
-import { amountChars, explorationSummary, formatAmount, loadStory, nextStep, parseAmount, partKey, ratioOf, saveStory, trackFor, type Amount, type StoryRow, type TrackNode } from '../../lib/story'
+import { useState } from 'react'
+import type { GameStory } from '../../data/story'
+import { STORY_PANEL_ID, type GameStoryState } from './useGameStory'
+import { amountChars, explorationSummary, formatAmount, nextStep, parseAmount, partKey, ratioOf, trackFor, type Amount, type StoryRow, type TrackNode } from '../../lib/story'
 import { formatDuration, formatWhen } from '../../lib/time'
 import type { EventRow } from '../../lib/today'
 import { Button, cx } from '../../components/ui'
 import { Panel } from './GameParts'
 
 /**
+ * STO-2: your place in the story next to the reset times in the page header ("Story Act V"), so it's seen
+ * without scrolling. A tap brings the panel into view. Only once you track the story.
+ */
+export function StoryJump({ state }: { state: GameStoryState }) {
+  const { story, row } = state
+  if (!story || !row || row.status !== 'on') return null
+  const track = trackFor(story, row.step_key)
+  const now = track.now
+  const value = track.caughtUp ? 'Caught up' : !now ? 'Not started' : now.minor ? 'Segue' : `${story.stepWord} ${now.label}`
+  const go = () => {
+    const el = document.getElementById(STORY_PANEL_ID)
+    if (!el) return
+    const calm = document.documentElement.hasAttribute('data-saver') || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+    el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+  }
+  return (
+    <button type="button" onClick={go} className="gc-story-jump flex items-baseline gap-2" title={now ? `Now: ${now.name}` : undefined}>
+      <span className="gc-label">Story</span>
+      <span className="gc-stat-num font-display text-base font-semibold">{value}</span>
+    </button>
+  )
+}
+
+/**
  * STO-1: where you are in the game's story, and how much you've explored. It asks once (the invite);
  * "Not for this game" hides it. One tap moves you to the next step; "Change" lets you pick any step and
  * type the exploration numbers, which only you know: none of the games share them.
  */
-export default function StoryPanel({ gameId, presetId, events, now }: { gameId: string; presetId: string; events: EventRow[]; now: Date }) {
-  const story = STORIES[presetId]
-  const [row, setRow] = useState<StoryRow | null | undefined>(undefined) // undefined = loading
+export default function StoryPanel({ state, presetId, events, now }: { state: GameStoryState; presetId: string; events: EventRow[]; now: Date }) {
+  const { story, row, save } = state
   const [editing, setEditing] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!story) return
-    let live = true
-    loadStory(gameId)
-      .then((r) => live && setRow(r))
-      .catch((err) => live && (setRow(null), setError(messageOf(err))))
-    return () => { live = false }
-  }, [gameId, story])
+  const error = state.error
 
   if (!story || row === undefined) return null
-
-  const save = (next: StoryRow) => {
-    const before = row
-    setRow(next)
-    setError(null)
-    saveStory(gameId, next).catch((err) => {
-      setRow(before)
-      setError(messageOf(err))
-    })
-  }
 
   if (row?.status === 'off') {
     return (
@@ -50,7 +55,7 @@ export default function StoryPanel({ gameId, presetId, events, now }: { gameId: 
 
   if (!row) {
     return (
-      <Panel label="Story">
+      <Panel label="Story" id={STORY_PANEL_ID}>
         <div className="flex flex-col gap-3 py-4">
           <p className="text-sm">Keep your place in the story and how much of each {presetId === 'nte' ? 'index' : 'region'} you've explored?</p>
           <p className="text-xs text-muted">Pick where you are once. After that it's one tap each time you finish an act.</p>
@@ -74,6 +79,7 @@ export default function StoryPanel({ gameId, presetId, events, now }: { gameId: 
   return (
     <Panel
       label="Story"
+      id={STORY_PANEL_ID}
       className="gc-story"
       aside={
         <>

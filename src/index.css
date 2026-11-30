@@ -1591,3 +1591,9 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 }
 .gc-story-done { opacity: 0.6; }
 .gc-story-done .gc-meter > i { background: color-mix(in srgb, var(--gc) 45%, transparent); }
+/* STO-2: "Story Act V" in the page header; a tap brings the panel into view */
+.gc-story-jump { cursor: pointer; border-radius: 6px; }
+.gc-story-jump .gc-stat-num { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gc) 35%, transparent); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.gc-story-jump:hover .gc-stat-num { text-decoration-color: var(--gc); }
+.gc-story-jump:focus-visible { outline: 2px solid var(--gc); outline-offset: 3px; }
+#story-panel { scroll-margin-top: 88px; }

@@ -332,11 +332,11 @@ export function MeterCard({ state, row, sub, estimated, onSet }: { state: MeterS
 }
 
 /** One section of the page: a panel with a spaced label, and its numbers or buttons on the right. */
-export function Panel({ label, aside, className, children }: { label: string; aside?: ReactNode; className?: string; children: ReactNode }) {
+export function Panel({ label, aside, className, children, id }: { label: string; aside?: ReactNode; className?: string; children: ReactNode; id?: string }) {
   return (
-    <section className={cx('gc-panel overflow-hidden rounded-2xl border border-line bg-surface px-4', className)}>
+    <section id={id} className={cx('gc-panel overflow-hidden rounded-2xl border border-line bg-surface px-4', className)}>
       <div className="gc-panel-head -mx-4 flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2">
-        <h2 className="gc-label gc-panel-label">{label}</h2>
+        <h2 tabIndex={id ? -1 : undefined} className="gc-label gc-panel-label outline-none">{label}</h2>
         {aside && <span className="flex items-center gap-3">{aside}</span>}
       </div>
       {children}

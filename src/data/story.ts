@@ -22,6 +22,8 @@ export type ExploreItem = { name: string; parts?: string[] }
 
 export type GameStory = {
   chapters: StoryChapter[]
+  /** What one step is called in the page header: "Act V", "Episode 1.4". */
+  stepWord: string
   /** What the numbers are called in the game: "Exploration", "Index". */
   exploreLabel: string
   explore: ExploreItem[]
@@ -33,6 +35,7 @@ const WUWA_PARTS = ['Supply Chests', 'Resonance Beacons', 'Area Quests']
 
 export const STORIES: Record<string, GameStory> = {
   genshin: {
+    stepWord: 'Act',
     chapters: [
       {
         key: 'g7',
@@ -53,6 +56,7 @@ export const STORIES: Record<string, GameStory> = {
     bonus: { event: /^(hour of ruin|archon quest bonus)\b/i, steps: ['g7-5', 'g7-6'] },
   },
   wuwa: {
+    stepWord: 'Act',
     chapters: [
       {
         key: 'w4',
@@ -72,6 +76,7 @@ export const STORIES: Record<string, GameStory> = {
     explore: ['Huanglong', 'The Black Shores', 'Rinascita', 'Roya Frostlands'].map((name) => ({ name, parts: WUWA_PARTS })),
   },
   nte: {
+    stepWord: 'Episode',
     chapters: [
       {
         key: 'n-main',

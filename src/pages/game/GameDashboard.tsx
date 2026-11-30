@@ -7,7 +7,8 @@ import { clockOf, dailiesLeft, isSkippedNow, isTaskSkipped, isVisible, periodCom
 import { useBulkUndo } from '../../components/bulkUndo/useBulkUndo'
 import { Button, RestIcon } from '../../components/ui'
 import { Check, CountedRow, EndDateEditor, EndgameActions, EndgameSkip, LookSwitch, MeterCard, Panel, TaskRow, type SkipControl } from './GameParts'
-import StoryPanel from './StoryPanel'
+import StoryPanel, { StoryJump } from './StoryPanel'
+import { useGameStory } from './useGameStory'
 import { GameIcon } from '../../components/GameIcon'
 import { useGameIcons } from '../../lib/useGameIcons'
 import { useGameFonts } from '../../lib/gameFonts'
@@ -29,6 +30,8 @@ type Props = {
   /** SUP-5: skip one task until the end of its current cycle (a date), or bring it back (null) */
   onSkipTask?: (task: Task, until: Date | null) => void
 }
+
+const EVENTS_SHOWN = 4
 
 export default function GameDashboard({ game, data, now, quick, onTick, onRemove, onSetMeter, onSetEndDate, onSetSkipped, onSkipTask }: Props) {
   const icons = useGameIcons([game]) // LTR-8
@@ -76,6 +79,9 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
 
   // A "Spend …" task is linked to a stamina meter in the preset. Ticking it asks what the meter shows now,
   // so reminders keep working from a real value.
+  // The soonest few events; the rest one tap away, so a long list doesn't push the page down
+  const [allEvents, setAllEvents] = useState(false)
+  const storyState = useGameStory(game.id, game.preset_id)
   const [askFor, setAskFor] = useState<string | null>(null) // id of the task whose meter we're asking about
   const meterFor = (t: Task) => {
     const key = preset?.tasks.find((pt) => pt.key === t.preset_key)?.meter
@@ -136,6 +142,7 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
         <p className="col-span-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:self-start">
           <Stat label="Daily reset" value={formatDuration(day.end!.getTime() - now.getTime())} />
           <Stat label="Weekly" value={formatDuration(week.end!.getTime() - now.getTime())} />
+          <StoryJump state={storyState} />
           {serverLabel && <span className="text-xs text-muted">{serverLabel} server</span>}
         </p>
         {/* Phone: the Day/Night switch on top, Skip below; wider screens: side by side, the switch last */}
@@ -262,6 +269,9 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
               </Panel>
             )
           })}
+
+          {/* STO-1: under the checklist, where the wide column gives the track room and it's seen without hunting */}
+          {game.preset_id && <StoryPanel state={storyState} presetId={game.preset_id} events={events} now={now} />}
         </div>
 
         {/* Endgame, Events, Goals */}
@@ -338,7 +348,7 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
               <p className="py-3 text-sm text-muted">No events added for this game.</p>
             ) : (
               <div className="flex flex-col divide-y divide-line">
-                {events.map((ev) => {
+                {(allEvents ? events : events.slice(0, EVENTS_SHOWN)).map((ev) => {
                   const left = new Date(ev.ends_at).getTime() - now.getTime()
                   return (
                     <div key={ev.id} className="gc-event-row flex min-h-11 items-center justify-between gap-3 py-2 text-sm">
@@ -347,11 +357,16 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
                     </div>
                   )
                 })}
+                {events.length > EVENTS_SHOWN && (
+                  <div className="py-1.5">
+                    <Button size="sm" variant="quiet" aria-expanded={allEvents} onClick={() => setAllEvents(!allEvents)}>
+                      {allEvents ? 'Show fewer' : `Show all ${events.length}`}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </Panel>
-
-          {game.preset_id && <StoryPanel gameId={game.id} presetId={game.preset_id} events={events} now={now} />}
 
           {goals.length > 0 && (
             <Panel label="Goals">
