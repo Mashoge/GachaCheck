@@ -874,6 +874,26 @@
 .gc-echip-state { color: var(--gc); }
 .gc-ecol-graffiti { display: none; }
 
+/* UX-23: each slip is pinned up like a daily mission notice; the fastener sits over the top edge */
+.gc-ecols { padding-top: 10px; }
+.gc-fasten { position: absolute; z-index: 2; pointer-events: none; }
+.gc-fasten-pin { top: -13px; left: 50%; width: 28px; translate: -50% 0; overflow: visible; }
+.gc-fasten-shadow { fill: rgb(0 0 0 / 0.4); filter: blur(1.5px); }
+.gc-fasten-collar { fill: #7a5c2a; }
+.gc-fasten-head { fill: #d8aa52; stroke: #f6e2ad; stroke-width: 0.8; }
+.gc-fasten-mark { fill: #fff3d0; opacity: 0.85; }
+.gc-fasten-clamp { top: -11px; left: 50%; width: 64px; translate: -50% 0; }
+.gc-fasten-plate { fill: #4a5759; stroke: #7d8f92; stroke-width: 0.8; }
+.gc-fasten-hinge { fill: #2f3a3c; stroke: #6c7d80; stroke-width: 0.8; }
+.gc-fasten-groove { stroke: #2f3a3c; stroke-width: 1.2; stroke-linecap: round; }
+.gc-fasten-light { fill: var(--gc); filter: drop-shadow(0 0 3px var(--gc)); }
+.gc-fasten-tape { top: -9px; width: 54px; height: 18px; background: repeating-linear-gradient(-45deg, rgb(255 79 163 / 0.32) 0 6px, rgb(255 79 163 / 0.2) 6px 12px); clip-path: polygon(3% 0, 97% 4%, 100% 30%, 96% 60%, 100% 100%, 2% 96%, 0 65%, 4% 35%); }
+.gc-fasten-tape[data-side="left"] { left: 18px; rotate: -8deg; }
+.gc-fasten-tape[data-side="right"] { right: 18px; rotate: 7deg; }
+/* A finished slip's fastener goes quiet (the "done" seal is the thing to look at) */
+.gc-ecol[data-done] .gc-fasten { opacity: 0.55; }
+.gc-ecol[data-done] .gc-fasten-light { fill: #4fd18b; filter: drop-shadow(0 0 3px #4fd18b); }
+
 /* Genshin: a handbook page. Warm paper tint, a gold double rule at the top, serif titles, diamond bullets,
    round stage nodes; done reads "Secured" with a four-point sparkle */
 .gc-ecol[data-game="genshin"] { background: linear-gradient(180deg, #2a2418, var(--color-surface) 70%); }

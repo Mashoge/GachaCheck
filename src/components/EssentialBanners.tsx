@@ -85,13 +85,14 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
             data-done={done ? '' : undefined}
             data-urgency={urgency === 'calm' ? undefined : urgency}
             aria-label={`${g.gameName} essentials${done ? ', done' : `, ${g.left} left`}`}
-            className="gc-ecol relative isolate flex min-h-56 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface"
+            className="gc-ecol relative isolate flex min-h-56 min-w-0 flex-col rounded-2xl border border-line bg-surface"
             style={{ '--gc': `var(--color-game-${g.presetId}, var(--color-accent))` } as CSSProperties}
           >
             {/* UX-19/20: a to-do slip in the style of each game's own to-do menu (the game cards below keep the
                 world motifs): Genshin a handbook page, WuWa frosted activity rows, NTE a black guide with a
                 participation track. Original shapes only; no game icons or art */}
             {g.presetId === 'nte' && <span aria-hidden="true" className="gc-ecol-graffiti">DAILY</span>}
+            <SlipFastener game={g.presetId} />
             <div className="flex items-center gap-2.5 px-4 pt-4">
               <GameIcon presetId={g.presetId} url={icons[g.gameId]} size={22} />
               <div className="flex min-w-0 flex-1 flex-col">
@@ -229,4 +230,39 @@ function Track({ done, total }: { done: number; total: number }) {
       ))}
     </div>
   )
+}
+
+/** UX-23: what holds each slip up, from its game's world (original shapes, not game art): Genshin a brass
+ * pin on a guild notice, WuWa a podcast clamp with a resonance light, NTE strips of tape on a city flyer */
+function SlipFastener({ game }: { game: string }) {
+  if (game === 'genshin') {
+    return (
+      <svg viewBox="0 0 30 30" className="gc-fasten gc-fasten-pin" aria-hidden="true">
+        {/* A pushpin seen from the front, pressed into the notice: shadow, rim, domed head, a small star */}
+        <ellipse cx="17" cy="19" rx="10" ry="8" className="gc-fasten-shadow" />
+        <circle cx="15" cy="15" r="11" className="gc-fasten-collar" />
+        <circle cx="15" cy="14" r="8.5" className="gc-fasten-head" />
+        <path d="M15 9 L16.2 12.8 L20 14 L16.2 15.2 L15 19 L13.8 15.2 L10 14 L13.8 12.8 Z" className="gc-fasten-mark" />
+      </svg>
+    )
+  }
+  if (game === 'wuwa') {
+    return (
+      <svg viewBox="0 0 64 22" className="gc-fasten gc-fasten-clamp" aria-hidden="true">
+        <rect x="2" y="9" width="60" height="11" rx="2" className="gc-fasten-plate" />
+        <rect x="14" y="2" width="36" height="9" rx="2" className="gc-fasten-hinge" />
+        <path d="M32 9.5 L35.5 14.5 L32 19.5 L28.5 14.5 Z" className="gc-fasten-light" />
+        <path d="M8 14.5 H22 M42 14.5 H56" className="gc-fasten-groove" />
+      </svg>
+    )
+  }
+  if (game === 'nte') {
+    return (
+      <>
+        <span aria-hidden="true" className="gc-fasten gc-fasten-tape" data-side="left" />
+        <span aria-hidden="true" className="gc-fasten gc-fasten-tape" data-side="right" />
+      </>
+    )
+  }
+  return null
 }
