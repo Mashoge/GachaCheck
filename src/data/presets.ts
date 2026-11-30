@@ -75,7 +75,7 @@ const endgame = (key: string, title: string, schedule: Partial<PresetTask>): Pre
 export const PRESETS: GamePreset[] = [
   {
     id: 'genshin',
-    version: 5,
+    version: 6,
     lastChecked: '2026-11-08',
     name: 'Genshin Impact',
     taskExample: 'e.g. Build Columbina',              // Genshin
@@ -93,6 +93,8 @@ export const PRESETS: GamePreset[] = [
       daily('commissions', 'Daily commissions', { note: '4 commissions or Encounter Points', essential: true }),
       daily('spend-resin', 'Spend Original Resin', { meter: 'resin', essential: true }),
       daily('hoyolab', 'HoYoLAB check-in', { essential: true }),
+      // UX-21: battle pass daily missions fill in from play, but each needs a Claim; unclaimed ones are lost
+      daily('claim-bp', 'Claim battle pass missions', { note: 'Unclaimed daily missions are lost at reset', essential: true }),
       daily('expeditions', 'Collect and send expeditions'),
       daily('teapot-daily', 'Teapot: Realm Currency + Companionship EXP'),
       daily('bp-daily', 'Battle Pass dailies'),
@@ -113,7 +115,7 @@ export const PRESETS: GamePreset[] = [
   },
   {
     id: 'wuwa',
-    version: 7,
+    version: 8,
     lastChecked: '2026-11-18',
     name: 'Wuthering Waves',
     taskExample: 'e.g. Farm Echoes for my main DPS',  // WuWa
@@ -134,7 +136,8 @@ export const PRESETS: GamePreset[] = [
     ],
     tasks: [
       daily('daily-activity', 'Daily activity (100 points)', { essential: true }),
-      daily('spend-waveplates', 'Spend Waveplates', { meter: 'waveplates', essential: true }),
+      daily('spend-waveplates', 'Spend Waveplates', { meter: 'waveplates', note: '180 counts for daily activity', essential: true }),
+      daily('claim-bp', 'Claim Pioneer Podcast missions', { note: 'Unclaimed daily missions are lost at reset', essential: true }),
       daily('podcast-daily', 'Pioneer Podcast dailies'),
       daily('lunite', 'Claim Lunite Subscription', { optional: true }),
       daily('mail', 'Check mail', { optional: true }),
@@ -155,7 +158,7 @@ export const PRESETS: GamePreset[] = [
   },
   {
     id: 'nte',
-    version: 5,
+    version: 6,
     lastChecked: '2026-11-18',
     name: 'Neverness to Everness',
     taskExample: 'e.g. Upgrade my Arcs',              // NTE
@@ -175,7 +178,8 @@ export const PRESETS: GamePreset[] = [
     meters: [{ key: 'pixels', name: 'Character Pixels', cap: 360, minutesPerPoint: 6, spend: [40, 60, 80] }],
     tasks: [
       daily('commissions', 'Daily commissions (Exploration Guide)', { essential: true }),
-      daily('spend-pixels', 'Spend Character Pixels', { meter: 'pixels', essential: true }),
+      daily('spend-pixels', 'Spend Character Pixels', { meter: 'pixels', note: '180 counts for daily activity', essential: true }),
+      daily('claim-bp', 'Claim battle pass missions', { note: 'Unclaimed daily missions are lost at reset', essential: true }),
       daily('crackdown', 'Illegal Activities Crackdown'),
       daily('witch', "Witch's House fortune"),
       daily('pool', "Nacupeda's Pool rewards"),

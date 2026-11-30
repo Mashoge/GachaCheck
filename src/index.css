@@ -865,10 +865,67 @@
 .gc-ecol[data-done] .gc-ecol-edge { background: #4fd18b; }
 .gc-ecol .gc-echip { border: 0; background: transparent; }
 .gc-ecol .gc-echip:not(:disabled):hover { background: color-mix(in oklab, var(--gc) 9%, transparent); }
-.gc-ering-track, .gc-ering-fill { fill: none; stroke-width: 3; }
-.gc-ering-track { stroke: var(--color-line); }
-.gc-ering-fill { stroke: var(--gc); stroke-linecap: round; transition: stroke-dashoffset 0.4s var(--ease-standard); }
-@media (prefers-reduced-motion: reduce) { .gc-ering-fill { transition: none; } }
+/* UX-20: each game's slip in the style of its own to-do menu. Shared parts first, then per game */
+.gc-ecol-count { font-size: 1.35rem; font-weight: 700; line-height: 1; }
+.gc-ecol-count > span { font-size: 0.8rem; color: var(--color-muted); font-weight: 600; }
+.gc-etrack { position: relative; height: 18px; }
+.gc-etrack-line { position: absolute; left: 0; right: 0; top: 50%; height: 2px; translate: 0 -50%; background: var(--color-line); }
+.gc-etrack-line > i { display: block; height: 100%; background: var(--gc); transition: width 0.4s var(--ease-standard); }
+.gc-etrack-node { position: absolute; top: 50%; translate: -50% -50%; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 99px; border: 1.5px solid var(--color-line); background: var(--color-surface); color: #111; transition: background 0.3s, border-color 0.3s; }
+.gc-etrack-node[data-on] { background: var(--gc); border-color: var(--gc); }
+.gc-echip-state { color: var(--gc); }
+.gc-ecol-graffiti { display: none; }
+
+/* Genshin: a handbook page. Warm paper tint, a gold double rule at the top, serif titles, diamond bullets,
+   round stage nodes; done reads "Secured" with a four-point sparkle */
+.gc-ecol[data-game="genshin"] { background: linear-gradient(180deg, #2a2418, var(--color-surface) 70%); border-color: #5a4a2c; }
+.gc-ecol[data-game="genshin"] .gc-ecol-edge { height: 5px; background: none; border-top: 1px solid #d9b56a; border-bottom: 1px solid #d9b56a; opacity: 0.8; }
+.gc-ecol[data-game="genshin"] .gc-ecol-title, .gc-ecol[data-game="genshin"] .gc-ecol-banner { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-spacing: 0.01em; color: #f1e4c4; }
+.gc-ecol[data-game="genshin"] .gc-echip { color: #efe6d2; }
+.gc-ecol[data-game="genshin"] .gc-echip-box { rotate: 45deg; width: 11px; height: 11px; border-radius: 2px; border-color: #d9b56a; margin-inline: 2px; }
+.gc-ecol[data-game="genshin"] .gc-echip-box > svg { rotate: -45deg; }
+.gc-ecol[data-game="genshin"] .gc-echip[data-done] .gc-echip-box { background: #d9b56a; border-color: #d9b56a; color: #2a2418; }
+.gc-ecol[data-game="genshin"] .gc-etrack-node { width: 16px; height: 16px; border-color: #8a7446; }
+.gc-ecol[data-game="genshin"] .gc-etrack-node[data-on] { background: #d9b56a; border-color: #f1e4c4; box-shadow: 0 0 0 3px #d9b56a33; }
+.gc-ecol[data-game="genshin"] .gc-etrack-line > i { background: #d9b56a; }
+.gc-ecol[data-game="genshin"][data-done] .gc-ecol-seal { background: #d9b56a26; border: 1.5px solid #d9b56a; color: #f1e4c4; position: relative; }
+.gc-ecol[data-game="genshin"][data-done] .gc-ecol-seal::after { content: ""; position: absolute; inset: -10px; background: conic-gradient(from 0deg, transparent 0 40deg, #d9b56a 45deg, transparent 50deg 130deg, #d9b56a 135deg, transparent 140deg 220deg, #d9b56a 225deg, transparent 230deg 310deg, #d9b56a 315deg, transparent 320deg); -webkit-mask: radial-gradient(circle, transparent 55%, #000 56%, #000 60%, transparent 61%); mask: radial-gradient(circle, transparent 55%, #000 56%, #000 60%, transparent 61%); opacity: 0.8; }
+
+/* WuWa: frosted activity rows on a soft blur, pale pills that read "Claimed", a milestone track with
+   checks; done reads "Complete" between two thin crossing lines */
+.gc-ecol[data-game="wuwa"] { background: linear-gradient(180deg, #1b2426, var(--color-surface) 75%); }
+.gc-ecol[data-game="wuwa"] .gc-ecol-edge { height: 2px; }
+.gc-ecol[data-game="wuwa"] ul { gap: 6px; }
+.gc-ecol[data-game="wuwa"] li { border-top: 0 !important; }
+.gc-ecol[data-game="wuwa"] .gc-echip { background: rgb(255 255 255 / 0.06); border: 1px solid rgb(255 255 255 / 0.08); border-radius: 6px; backdrop-filter: blur(6px); }
+.gc-ecol[data-game="wuwa"] .gc-echip:not(:disabled):hover { background: rgb(255 255 255 / 0.1); }
+.gc-ecol[data-game="wuwa"] .gc-echip-box { border-radius: 99px; border-color: var(--gc); }
+.gc-ecol[data-game="wuwa"] .gc-echip[data-done] { opacity: 0.6; }
+.gc-ecol[data-game="wuwa"] .gc-echip-state { padding: 2px 8px; border-radius: 99px; background: #e6e0c8; color: #1b2426; }
+.gc-ecol[data-game="wuwa"] .gc-etrack-node { width: 15px; height: 15px; }
+.gc-ecol[data-game="wuwa"][data-done] .gc-ecol-banner { position: relative; padding-inline: 2.5rem; letter-spacing: 0.04em; }
+.gc-ecol[data-game="wuwa"][data-done] .gc-ecol-banner::before, .gc-ecol[data-game="wuwa"][data-done] .gc-ecol-banner::after {
+  content: ""; position: absolute; top: 50%; width: 2rem; height: 10px; translate: 0 -50%;
+  background: linear-gradient(to bottom right, transparent 45%, #9fb8bb 47% 53%, transparent 55%), linear-gradient(to top right, transparent 45%, #9fb8bb 47% 53%, transparent 55%);
+}
+.gc-ecol[data-game="wuwa"][data-done] .gc-ecol-banner::before { left: 0; } .gc-ecol[data-game="wuwa"][data-done] .gc-ecol-banner::after { right: 0; }
+.gc-ecol[data-game="wuwa"][data-done] .gc-ecol-seal { background: #e6e0c8; color: #1b2426; box-shadow: 0 0 0 6px color-mix(in oklab, var(--gc) 25%, transparent); }
+
+/* NTE: a black guide. Bold italic condensed type, faint oversized lettering behind, a teal participation
+   line with pink check nodes; done rows get a magenta ring and "Fulfilled" */
+.gc-ecol[data-game="nte"] { background: #0c0c0e; }
+.gc-ecol[data-game="nte"] .gc-ecol-edge { height: 2px; background: #2ee6c8; }
+.gc-ecol[data-game="nte"] .gc-ecol-graffiti { display: block; position: absolute; right: -10px; bottom: 34px; z-index: -1; font-size: 4.6rem; font-weight: 900; font-style: italic; letter-spacing: -0.04em; line-height: 1; color: transparent; -webkit-text-stroke: 1px rgb(255 255 255 / 0.07); pointer-events: none; }
+.gc-ecol[data-game="nte"] .gc-ecol-title, .gc-ecol[data-game="nte"] .gc-ecol-count, .gc-ecol[data-game="nte"] .gc-ecol-banner { font-style: italic; font-weight: 800; letter-spacing: -0.01em; text-transform: uppercase; }
+.gc-ecol[data-game="nte"] .gc-echip-box { border-radius: 99px; width: 18px; height: 18px; border: 2px solid #3a3a40; }
+.gc-ecol[data-game="nte"] .gc-echip[data-done] .gc-echip-box { background: #0c0c0e; border-color: #ff4fa3; color: #ff4fa3; box-shadow: 0 0 0 3px #ff4fa333; }
+.gc-ecol[data-game="nte"] .gc-echip-state { padding: 2px 8px; border-radius: 99px; background: #1c1c20; color: #f2f2f2; font-style: italic; }
+.gc-ecol[data-game="nte"] .gc-etrack-line > i { background: #2ee6c8; }
+.gc-ecol[data-game="nte"] .gc-etrack-node { border-color: #3a3a40; background: #0c0c0e; }
+.gc-ecol[data-game="nte"] .gc-etrack-node[data-on] { background: #0c0c0e; border-color: #ff4fa3; color: #ff4fa3; box-shadow: 0 0 0 3px #ff4fa333; }
+.gc-ecol[data-game="nte"][data-done] .gc-ecol-seal { background: #0c0c0e; color: #ff4fa3; border: 3px solid #ff4fa3; box-shadow: 0 0 0 6px #ff4fa322, 0 0 24px #ff4fa355; }
+.gc-ecol[data-game="nte"][data-done] .gc-ecol-banner { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .gc-etrack-line > i, .gc-etrack-node { transition: none; } }
 .gc-eall { border-color: color-mix(in oklab, #4fd18b 45%, var(--color-line)); background: linear-gradient(100deg, #4fd18b14, var(--color-surface) 55%); }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-saver]) .gc-ecol[data-done] .gc-ecol-done { animation: gc-done-rise 0.4s ease-out; }
