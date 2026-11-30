@@ -21,10 +21,11 @@ export function EventRing({ events, games, icons, pictures, now, onOpen }: {
   now: Date
   onOpen: (event: GameEvent) => void
 }) {
-  const running = events
+  const allRunning = events
     .filter((e) => !e.completed_at && (!e.starts_at || new Date(e.starts_at) <= now) && new Date(e.ends_at) > now)
     .sort((a, b) => new Date(a.ends_at).getTime() - new Date(b.ends_at).getTime())
-    .slice(0, 10)
+  // The ring holds the 10 ending soonest; the heading counts them all (the timeline below lists every one)
+  const running = allRunning.slice(0, 10)
   const [front, setFront] = useState(0)
   if (running.length < 3) return null // a ring needs a few cards; the path below shows them all anyway
   const n = running.length
@@ -38,7 +39,10 @@ export function EventRing({ events, games, icons, pictures, now, onOpen }: {
   return (
     <section aria-labelledby="now-running" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="now-running" className="gc-label">Now running · {n}</h2>
+        <h2 id="now-running" className="gc-label">
+          Now running · {allRunning.length}
+          {allRunning.length > n && <span className="ml-2 normal-case tracking-normal text-muted">· {n} ending soonest on the ring</span>}
+        </h2>
         <div className="flex gap-1">
           <button type="button" className="gc-ring-arrow" onClick={() => turn(-1)} aria-label="Previous event"><span className="rotate-180"><ChevronIcon size={16} /></span></button>
           <button type="button" className="gc-ring-arrow" onClick={() => turn(1)} aria-label="Next event"><ChevronIcon size={16} /></button>

@@ -75,7 +75,7 @@ const endgame = (key: string, title: string, schedule: Partial<PresetTask>): Pre
 export const PRESETS: GamePreset[] = [
   {
     id: 'genshin',
-    version: 6,
+    version: 7,
     lastChecked: '2026-11-08',
     name: 'Genshin Impact',
     taskExample: 'e.g. Build Columbina',              // Genshin
@@ -93,11 +93,9 @@ export const PRESETS: GamePreset[] = [
       daily('commissions', 'Daily commissions', { note: '4 commissions or Encounter Points', essential: true }),
       daily('spend-resin', 'Spend Original Resin', { meter: 'resin', essential: true }),
       daily('hoyolab', 'HoYoLAB check-in', { essential: true }),
-      // UX-21: battle pass daily missions fill in from play, but each needs a Claim; unclaimed ones are lost
-      daily('claim-bp', 'Claim battle pass missions', { note: 'Unclaimed daily missions are lost at reset', essential: true }),
       daily('expeditions', 'Collect and send expeditions'),
       daily('teapot-daily', 'Teapot: Realm Currency + Companionship EXP'),
-      daily('bp-daily', 'Battle Pass dailies'),
+      daily('bp-daily', 'Claim battle pass', { note: 'Unclaimed daily missions are lost at reset', essential: true }),
       daily('welkin', 'Claim Welkin Moon', { optional: true }),
       daily('temper', 'To Temper Thyself: 120 Resin + commissions', {
         optional: true, weeklyTarget: 5, note: '5 days a week for 8 weeks earns a free constellation',
@@ -115,7 +113,7 @@ export const PRESETS: GamePreset[] = [
   },
   {
     id: 'wuwa',
-    version: 8,
+    version: 9,
     lastChecked: '2026-11-18',
     name: 'Wuthering Waves',
     taskExample: 'e.g. Farm Echoes for my main DPS',  // WuWa
@@ -135,10 +133,9 @@ export const PRESETS: GamePreset[] = [
       { key: 'crystals', name: 'Waveplate Crystals', cap: 480, minutesPerPoint: 12, fillsWhenFullOf: 'waveplates' },
     ],
     tasks: [
-      daily('daily-activity', 'Daily activity (100 points)', { essential: true }),
+      daily('daily-activity', 'Daily activity', { note: '100 points for the Astrite', essential: true }),
       daily('spend-waveplates', 'Spend Waveplates', { meter: 'waveplates', note: '180 counts for daily activity', essential: true }),
-      daily('claim-bp', 'Claim Pioneer Podcast missions', { note: 'Unclaimed daily missions are lost at reset', essential: true }),
-      daily('podcast-daily', 'Pioneer Podcast dailies'),
+      daily('podcast-daily', 'Claim Pioneer Podcast', { note: 'Unclaimed daily missions are lost at reset', essential: true }),
       daily('lunite', 'Claim Lunite Subscription', { optional: true }),
       daily('mail', 'Check mail', { optional: true }),
       weekly('weekly-bosses', 'Weekly bosses (3 claims)'),
@@ -158,7 +155,7 @@ export const PRESETS: GamePreset[] = [
   },
   {
     id: 'nte',
-    version: 6,
+    version: 7,
     lastChecked: '2026-11-18',
     name: 'Neverness to Everness',
     taskExample: 'e.g. Upgrade my Arcs',              // NTE
@@ -177,14 +174,13 @@ export const PRESETS: GamePreset[] = [
     // NTE's Pixel costs are 40, 60 and 80 (seen in play, Nov 29, 2026)
     meters: [{ key: 'pixels', name: 'Character Pixels', cap: 360, minutesPerPoint: 6, spend: [40, 60, 80] }],
     tasks: [
-      daily('commissions', 'Daily commissions (Exploration Guide)', { essential: true }),
+      daily('commissions', 'Daily commissions', { note: 'Exploration Guide, 100 participation', essential: true }),
       daily('spend-pixels', 'Spend Character Pixels', { meter: 'pixels', note: '180 counts for daily activity', essential: true }),
-      daily('claim-bp', 'Claim battle pass missions', { note: 'Unclaimed daily missions are lost at reset', essential: true }),
       daily('crackdown', 'Illegal Activities Crackdown'),
       daily('witch', "Witch's House fortune"),
       daily('pool', "Nacupeda's Pool rewards"),
       daily('cafe', 'Café Fons'),
-      daily('bp-daily', 'Battle Pass dailies'),
+      daily('bp-daily', 'Claim battle pass', { note: 'Unclaimed daily missions are lost at reset', essential: true }),
       daily('mail', 'Check mail', { optional: true }),
       weekly('anomaly', 'Anomaly Pilgrimage (weekly bosses)'),
       weekly('city-stamina', 'Spend City Stamina', { note: 'Refills to full at the weekly reset, so anything left unspent is wasted' }),

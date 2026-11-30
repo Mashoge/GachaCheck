@@ -857,12 +857,10 @@
 
 /* UX-16: Essentials as three tall cards. The motif sits at the bottom right, behind the chips; a done card
    turns green and quiet. All done: the three cards close into one (the ghosts slide in and fade, once) */
-.gc-ecol-edge { position: absolute; inset: 0 0 auto; height: 3px; background: var(--gc); opacity: 0.85; }
-.gc-ecol[data-urgency="soon"] .gc-ecol-edge { background: #f39c4a; }
-.gc-ecol[data-urgency="last"] .gc-ecol-edge { background: #ff5d4d; }
-.gc-ecol[data-urgency="last"] { border-color: color-mix(in oklab, #ff5d4d 45%, var(--color-line)); }
+/* UX-22: no coloured top edge (a common card trope); the border itself warms near the reset */
+.gc-ecol[data-urgency="soon"] { border-color: color-mix(in oklab, #f39c4a 45%, var(--color-line)); }
+.gc-ecol[data-urgency="last"] { border-color: color-mix(in oklab, #ff5d4d 55%, var(--color-line)); }
 .gc-ecol[data-done] { border-color: color-mix(in oklab, #4fd18b 40%, var(--color-line)); }
-.gc-ecol[data-done] .gc-ecol-edge { background: #4fd18b; }
 .gc-ecol .gc-echip { border: 0; background: transparent; }
 .gc-ecol .gc-echip:not(:disabled):hover { background: color-mix(in oklab, var(--gc) 9%, transparent); }
 /* UX-20: each game's slip in the style of its own to-do menu. Shared parts first, then per game */
@@ -878,8 +876,8 @@
 
 /* Genshin: a handbook page. Warm paper tint, a gold double rule at the top, serif titles, diamond bullets,
    round stage nodes; done reads "Secured" with a four-point sparkle */
-.gc-ecol[data-game="genshin"] { background: linear-gradient(180deg, #2a2418, var(--color-surface) 70%); border-color: #5a4a2c; }
-.gc-ecol[data-game="genshin"] .gc-ecol-edge { height: 5px; background: none; border-top: 1px solid #d9b56a; border-bottom: 1px solid #d9b56a; opacity: 0.8; }
+.gc-ecol[data-game="genshin"] { background: linear-gradient(180deg, #2a2418, var(--color-surface) 70%); }
+.gc-ecol[data-game="genshin"]:not([data-urgency]):not([data-done]) { border-color: #5a4a2c; }
 .gc-ecol[data-game="genshin"] .gc-ecol-title, .gc-ecol[data-game="genshin"] .gc-ecol-banner { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-spacing: 0.01em; color: #f1e4c4; }
 .gc-ecol[data-game="genshin"] .gc-echip { color: #efe6d2; }
 .gc-ecol[data-game="genshin"] .gc-echip-box { rotate: 45deg; width: 11px; height: 11px; border-radius: 2px; border-color: #d9b56a; margin-inline: 2px; }
@@ -894,7 +892,6 @@
 /* WuWa: frosted activity rows on a soft blur, pale pills that read "Claimed", a milestone track with
    checks; done reads "Complete" between two thin crossing lines */
 .gc-ecol[data-game="wuwa"] { background: linear-gradient(180deg, #1b2426, var(--color-surface) 75%); }
-.gc-ecol[data-game="wuwa"] .gc-ecol-edge { height: 2px; }
 .gc-ecol[data-game="wuwa"] ul { gap: 6px; }
 .gc-ecol[data-game="wuwa"] li { border-top: 0 !important; }
 .gc-ecol[data-game="wuwa"] .gc-echip { background: rgb(255 255 255 / 0.06); border: 1px solid rgb(255 255 255 / 0.08); border-radius: 6px; backdrop-filter: blur(6px); }
@@ -914,8 +911,7 @@
 /* NTE: a black guide. Bold italic condensed type, faint oversized lettering behind, a teal participation
    line with pink check nodes; done rows get a magenta ring and "Fulfilled" */
 .gc-ecol[data-game="nte"] { background: #0c0c0e; }
-.gc-ecol[data-game="nte"] .gc-ecol-edge { height: 2px; background: #2ee6c8; }
-.gc-ecol[data-game="nte"] .gc-ecol-graffiti { display: block; position: absolute; right: -10px; bottom: 34px; z-index: -1; font-size: 4.6rem; font-weight: 900; font-style: italic; letter-spacing: -0.04em; line-height: 1; color: transparent; -webkit-text-stroke: 1px rgb(255 255 255 / 0.07); pointer-events: none; }
+.gc-ecol[data-game="nte"] .gc-ecol-graffiti { display: block; position: absolute; right: 14px; bottom: 34px; z-index: -1; font-size: 3rem; font-weight: 900; font-style: italic; letter-spacing: -0.04em; line-height: 1; color: transparent; -webkit-text-stroke: 1px rgb(255 255 255 / 0.07); pointer-events: none; }
 .gc-ecol[data-game="nte"] .gc-ecol-title, .gc-ecol[data-game="nte"] .gc-ecol-count, .gc-ecol[data-game="nte"] .gc-ecol-banner { font-style: italic; font-weight: 800; letter-spacing: -0.01em; text-transform: uppercase; }
 .gc-ecol[data-game="nte"] .gc-echip-box { border-radius: 99px; width: 18px; height: 18px; border: 2px solid #3a3a40; }
 .gc-ecol[data-game="nte"] .gc-echip[data-done] .gc-echip-box { background: #0c0c0e; border-color: #ff4fa3; color: #ff4fa3; box-shadow: 0 0 0 3px #ff4fa333; }

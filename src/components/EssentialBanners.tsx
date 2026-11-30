@@ -91,7 +91,6 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
             {/* UX-19/20: a to-do slip in the style of each game's own to-do menu (the game cards below keep the
                 world motifs): Genshin a handbook page, WuWa frosted activity rows, NTE a black guide with a
                 participation track. Original shapes only; no game icons or art */}
-            <span aria-hidden="true" className="gc-ecol-edge" />
             {g.presetId === 'nte' && <span aria-hidden="true" className="gc-ecol-graffiti">DAILY</span>}
             <div className="flex items-center gap-2.5 px-4 pt-4">
               <GameIcon presetId={g.presetId} url={icons[g.gameId]} size={22} />
