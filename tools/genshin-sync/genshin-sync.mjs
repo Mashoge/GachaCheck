@@ -26,7 +26,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import {
   explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary, syncFromNotes, taskCommand, taskSettingsScript, TASK_NAME,
-  closedGames, DEFAULT_APP_URL, encodeCommand, playedToast, runningGames, WATCHED_GAMES, toastScript,
+  closedGames, DEFAULT_APP_URL, encodeCommand, playedToast, runningGames, WATCHED_GAMES, toastScript, syncDue, SYNC_MINUTES, TICK_MINUTES,
 } from './lib.mjs'
 
 const SCRIPT = fileURLToPath(import.meta.url)
@@ -36,6 +36,7 @@ const HOME = WINDOWS && process.env.APPDATA ? join(process.env.APPDATA, 'GachaCh
 const CONFIG = join(HOME, 'genshin-sync.json')
 const LOG = join(HOME, 'genshin-sync.log')
 const PLAYED = join(HOME, 'played.json') // STA-8: which games were open at the last run
+const LAST_SYNC = join(HOME, 'last-sync.json') // STA-9: when the scheduled task last read HoYoLAB
 const KEEP_LOG_LINES = 300
 
 // ---------- saved settings ----------
@@ -263,15 +264,23 @@ async function test() {
   console.log('Nothing was sent to GachaCheck.')
 }
 
-async function run() {
+async function run({ scheduled = false } = {}) {
   const config = loadConfig()
   try {
     watchGames(config)
   } catch (e) {
     log(`WARN  watching for WuWa/NTE: ${e instanceof Error ? e.message : e}`)
   }
+  // STA-9: the task runs every 5 minutes to catch short game sessions; HoYoLAB is still asked every 15
+  if (scheduled) {
+    let last = null
+    try { last = JSON.parse(readFileSync(LAST_SYNC, 'utf8')).at ?? null } catch { /* never synced */ }
+    if (!syncDue(last, new Date())) return
+  }
   const sync = await readNotes(config)
   const result = await sendToGachaCheck(config, sync)
+  mkdirSync(HOME, { recursive: true })
+  writeFileSync(LAST_SYNC, JSON.stringify({ at: new Date().toISOString() }))
   console.log(log(`OK  ${summary(sync, result)}`))
 }
 
@@ -283,7 +292,7 @@ function schedule() {
   }
   loadConfig() // set up first
   const command = taskCommand(process.execPath, SCRIPT)
-  execFileSync('schtasks', ['/Create', '/F', '/SC', 'MINUTE', '/MO', '15', '/TN', TASK_NAME, '/TR', command], { stdio: 'inherit' })
+  execFileSync('schtasks', ['/Create', '/F', '/SC', 'MINUTE', '/MO', String(TICK_MINUTES), '/TN', TASK_NAME, '/TR', command], { stdio: 'inherit' })
   let onBattery = true
   try {
     execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', taskSettingsScript(TASK_NAME)], { stdio: 'inherit', timeout: 30_000 })
@@ -292,7 +301,7 @@ function schedule() {
     console.log('Could not change the task\'s power settings, so Windows runs it only while plugged in.')
     console.log('To fix by hand: Task Scheduler → the task → Properties → Conditions → untick "Start the task only if the computer is on AC power".')
   }
-  console.log(`\nScheduled "${TASK_NAME}": every 15 minutes while you're logged in${onBattery ? ', on battery too' : ''}, with no window.`)
+  console.log(`\nScheduled "${TASK_NAME}": looks for WuWa/NTE every ${TICK_MINUTES} minutes and reads HoYoLAB every ${SYNC_MINUTES}, while you're logged in${onBattery ? ', on battery too' : ''}, with no window.`)
   console.log('Running the first update now…')
   return run()
 }
@@ -321,7 +330,8 @@ function status() {
   if (existsSync(LOG)) console.log(readFileSync(LOG, 'utf8').trim().split('\n').slice(-8).join('\n'))
 }
 
-const commands = { setup, test, run, schedule, unschedule, status, games, 'notify-test': notifyTest }
+// `tick` is what the scheduled task runs (STA-9); `run` always updates Genshin now
+const commands = { setup, test, run: () => run(), tick: () => run({ scheduled: true }), schedule, unschedule, status, games, 'notify-test': notifyTest }
 const name = process.argv[2]
 if (!commands[name]) {
   console.log('Usage: node tools/genshin-sync/genshin-sync.mjs <setup | test | run | schedule | unschedule | status | games | notify-test>')

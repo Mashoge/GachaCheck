@@ -38,7 +38,8 @@ Nothing else is sent, and it never touches the game.
    node tools/genshin-sync/genshin-sync.mjs schedule
    ```
 
-   This adds a Windows scheduled task, "GachaCheck Genshin sync": every 15 minutes while you're logged
+   This adds a Windows scheduled task, "GachaCheck Genshin sync": every 5 minutes it looks for WuWa/NTE,
+   and every 15 minutes it reads HoYoLAB, while you're logged
    in, with no window, on battery too (it catches up after sleep, and a stuck run stops after 5 minutes).
    It also runs the first update straight away. Set it up before Nov 26, 2026? Run `schedule` once more
    to get the battery setting; it replaces the old task.
@@ -50,7 +51,7 @@ Nothing else is sent, and it never touches the game.
 | `setup`      | Asks for the keys above and saves them on this PC. Run it again to change any of them. |
 | `test`       | Reads your notes from HoYoLAB and shows them. Sends nothing to GachaCheck. |
 | `run`        | One update now. |
-| `schedule`   | Updates every 15 minutes in the background (Windows). |
+| `schedule`   | Updates Genshin every 15 minutes and looks for WuWa/NTE every 5, in the background (Windows). |
 | `unschedule` | Stops the background updates. |
 | `status`     | Where things are saved, whether it's scheduled, and the last few updates. |
 
@@ -91,4 +92,5 @@ was open last time and isn't now, Windows shows a notification: **Played WuWa? U
   (`genshin-sync.json` in `%APPDATA%\GachaCheck`): `"gameMatch": { "wuwa": "…", "nte": "…" }`.
 - See the notification once: `node tools/genshin-sync/genshin-sync.mjs notify-test`.
 - Turn it off: `"watchGames": false` in the same file. A different GachaCheck address: `"appUrl": "https://…"`.
-- A session shorter than the gap between runs (15 minutes) can be missed.
+- It looks every 5 minutes (HoYoLAB is still read every 15), so a session shorter than about 5 minutes can
+  be missed. After updating the helper, run `schedule` once more to switch the task to 5 minutes.

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   cookieHeader, duration, dynamicSecret, explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary,
-  syncFromNotes, taskCommand, taskSettingsScript, DS_SALT,
+  syncFromNotes, syncDue, taskCommand, taskSettingsScript, DS_SALT,
   closedGames, encodeCommand, playedToast, runningGames, toastScript,
 } from './lib.mjs'
 
@@ -97,7 +97,7 @@ describe('setup and scheduling', () => {
 
   it('runs Node hidden from the scheduled task, and refuses paths too long for Windows', () => {
     expect(taskCommand('C:\\Program Files\\nodejs\\node.exe', 'C:\\dev\\gachacheck\\tools\\genshin-sync\\genshin-sync.mjs'))
-      .toBe('conhost.exe --headless "C:\\Program Files\\nodejs\\node.exe" "C:\\dev\\gachacheck\\tools\\genshin-sync\\genshin-sync.mjs" run')
+      .toBe('conhost.exe --headless "C:\\Program Files\\nodejs\\node.exe" "C:\\dev\\gachacheck\\tools\\genshin-sync\\genshin-sync.mjs" tick')
     expect(() => taskCommand('C:\\node.exe', 'C:\\' + 'x'.repeat(260))).toThrow(/too long/)
   })
 
@@ -112,14 +112,24 @@ describe('setup and scheduling', () => {
 })
 
 describe('"Played WuWa?" (STA-8)', () => {
-  const wuwa = 'Client-Win64-Shipping|Wuthering Waves  '
-  const wuwaLauncher = 'launcher|Wuthering Waves'
-  const nte = 'HTGame|Neverness To Everness'
+  // As listed on a real PC (Nov 30, 2026)
+  const wuwa = 'Client-Win64-Shipping|Wuthering Waves'
+  const wuwaLauncher = 'launcher_main|Wuthering Waves'
+  const nte = 'HTGame|NTE'
+  const nteLauncher = 'NTEGlobalGame|NTE'
 
-  it('finds open games by window title or program name, not their launchers', () => {
+  it('finds open games by their own program, not their launchers', () => {
     expect(runningGames([wuwa, 'explorer|File Explorer'])).toEqual(['wuwa'])
-    expect(runningGames([wuwaLauncher])).toEqual([])
+    expect(runningGames([wuwaLauncher, nteLauncher])).toEqual([])
     expect(runningGames([nte, wuwa])).toEqual(['wuwa', 'nte'])
+    expect(runningGames(['TextInputHost|Windows Input Experience', 'Discord|mwehehe'])).toEqual([])
+  })
+
+  it('reads HoYoLAB every 15 minutes while looking for games every 5 (STA-9)', () => {
+    const now = new Date('2026-11-30T16:30:00+08:00')
+    expect(syncDue(null, now)).toBe(true)
+    expect(syncDue('2026-11-30T16:25:00+08:00', now)).toBe(false)
+    expect(syncDue('2026-11-30T16:16:00+08:00', now)).toBe(true)
   })
 
   it('uses your own text when set', () => {

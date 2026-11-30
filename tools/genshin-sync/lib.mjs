@@ -137,7 +137,7 @@ export function readEnv(text) {
 
 /** The Windows scheduled task's command: Node run hidden (conhost --headless), so no window pops up. */
 export function taskCommand(nodePath, scriptPath) {
-  const command = `conhost.exe --headless "${nodePath}" "${scriptPath}" run`
+  const command = `conhost.exe --headless "${nodePath}" "${scriptPath}" tick`
   if (command.length > 261) throw new Error('The folder paths are too long for a Windows scheduled task (261 characters at most). Move the GachaCheck folder to a shorter path.')
   return command
 }
@@ -170,13 +170,15 @@ export function maskSecret(value) {
 
 export const DEFAULT_APP_URL = 'https://gacha-check.vercel.app'
 
+// `programs`: the game's own program names, as checked on a real PC (the window titles alone are shared
+// with the launchers: WuWa's launcher is "launcher_main|Wuthering Waves", NTE's "NTEGlobalGame|NTE")
 export const WATCHED_GAMES = [
-  { id: 'wuwa', name: 'Wuthering Waves', short: 'WuWa', meter: 'Waveplates', match: 'wuthering waves' },
-  { id: 'nte', name: 'Neverness to Everness', short: 'NTE', meter: 'Character Pixels', match: 'neverness' },
+  { id: 'wuwa', name: 'Wuthering Waves', short: 'WuWa', meter: 'Waveplates', match: 'wuthering waves', programs: ['client-win64-shipping'] },
+  { id: 'nte', name: 'Neverness to Everness', short: 'NTE', meter: 'Character Pixels', match: 'neverness', programs: ['htgame'] },
 ]
 
 // Launchers and helpers stay open without playing, so they don't count
-const NOT_THE_GAME = /launcher|unins|crash|report|updat|setup|helper/i
+const NOT_THE_GAME = /launcher|unins|crash|report|updat|setup|helper|^nteglobalgame$/i
 
 /**
  * Which watched games are open. `windows` are "program name|window title" lines, as Windows lists them for the
@@ -186,11 +188,12 @@ export function runningGames(windows, overrides = {}, games = WATCHED_GAMES) {
   const open = new Set()
   for (const line of windows) {
     const [program = '', title = ''] = String(line).split('|')
-    if (NOT_THE_GAME.test(program) || NOT_THE_GAME.test(title)) continue
+    if (NOT_THE_GAME.test(program.trim()) || NOT_THE_GAME.test(title)) continue
+    const name = program.trim().toLowerCase()
     const text = `${program} ${title}`.toLowerCase()
     for (const g of games) {
       const match = String(overrides[g.id] ?? g.match).toLowerCase()
-      if (match && text.includes(match)) open.add(g.id)
+      if ((g.programs ?? []).includes(name) || (match && text.includes(match))) open.add(g.id)
     }
   }
   return games.filter((g) => open.has(g.id)).map((g) => g.id)
@@ -237,4 +240,14 @@ export function toastScript({ title, body, url }) {
 /** For powershell -EncodedCommand: no quoting problems, whatever the text holds. */
 export function encodeCommand(script) {
   return Buffer.from(script, 'utf16le').toString('base64')
+}
+
+/** The scheduled task looks for games every 5 minutes, but asks HoYoLAB only every 15 (STA-9). */
+export const TICK_MINUTES = 5
+export const SYNC_MINUTES = 15
+
+/** Whether a scheduled tick should also read HoYoLAB: when the last read is 15 minutes old (a little early is fine). */
+export function syncDue(lastSyncIso, now) {
+  const last = lastSyncIso ? Date.parse(lastSyncIso) : NaN
+  return Number.isNaN(last) || now.getTime() - last >= (SYNC_MINUTES - 1) * 60_000
 }
