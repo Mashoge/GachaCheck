@@ -1539,3 +1539,53 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 @keyframes gc-lines { 0% { opacity: 0; translate: -60px 60px; } 30% { opacity: 0.3; } 100% { opacity: 0; translate: 60px -60px; } }
 @keyframes gc-pop { 50% { scale: 1.07; } }
 @keyframes gc-ripple { to { scale: 1; opacity: 0; } }
+
+/* ============================================================
+   STO-1: the Story panel on game pages (StoryPanel.tsx). One line of act nodes, done / now / next,
+   each game in its own motif: Genshin star-chart diamonds, WuWa rings with a diamond core, NTE pixels.
+   ============================================================ */
+.gc-story-track { position: relative; display: flex; align-items: flex-start; justify-content: space-between; list-style: none; padding: 0 6px; margin: 0; }
+.gc-story-track::before { content: ""; position: absolute; left: 14px; right: 14px; top: 8px; height: 1px; background: color-mix(in srgb, var(--gc) 28%, transparent); }
+.gc-story-track > li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 1; }
+.gc-story-dot { position: relative; display: grid; place-items: center; width: 17px; height: 17px; border: 1.5px solid color-mix(in srgb, var(--gc) 45%, transparent); background: var(--color-surface); border-radius: 99px; }
+.gc-story-track > li[data-state="done"] .gc-story-dot { background: color-mix(in srgb, var(--gc) 70%, transparent); border-color: transparent; }
+.gc-story-track > li[data-state="now"] .gc-story-dot { border-color: var(--gc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gc) 16%, transparent), 0 0 14px color-mix(in srgb, var(--gc) 40%, transparent); }
+.gc-story-track > li[data-state="now"] .gc-story-dot::after { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--gc); }
+.gc-story-track > li[data-minor] .gc-story-dot { width: 9px; height: 9px; margin-top: 4px; }
+.gc-story-num { font: 600 11px/1 var(--font-display); letter-spacing: 0.06em; color: var(--color-muted); }
+.gc-story-track > li[data-state="now"] .gc-story-num { color: var(--gc); }
+.gc-story-meta { color: color-mix(in srgb, var(--gc) 85%, white); }
+.gc-story .gc-meter { background: rgb(255 255 255 / 0.08); }
+.gc-story .gc-meter > i { background: color-mix(in srgb, var(--gc) 75%, transparent); }
+.gc-story-sub { border-color: color-mix(in srgb, var(--gc) 25%, transparent); }
+.gc-story-sub [data-full] { color: var(--gc); }
+
+/* Genshin: four-point star nodes, like its chart motif */
+.gc-theme[data-game="genshin"] .gc-story-dot { border-radius: 0; transform: rotate(45deg) scale(0.86); }
+.gc-theme[data-game="genshin"] .gc-story-track > li[data-state="now"] .gc-story-dot::after { border-radius: 0; }
+/* WuWa: thin rings with a nested core, like its resonance motif */
+.gc-theme[data-game="wuwa"] .gc-story-dot { border-width: 1px; }
+.gc-theme[data-game="wuwa"] .gc-story-track > li[data-state="done"] .gc-story-dot { background: transparent; border: 1px solid var(--gc); }
+.gc-theme[data-game="wuwa"] .gc-story-track > li[data-state="done"] .gc-story-dot::after { content: ""; width: 5px; height: 5px; transform: rotate(45deg); background: var(--gc); }
+.gc-theme[data-game="wuwa"] .gc-story-track > li[data-state="now"] .gc-story-dot::after { border-radius: 0; transform: rotate(45deg); }
+/* NTE: chunky pixel squares; the Prologue shows its chapters as mini pixels */
+.gc-theme[data-game="nte"] .gc-story-dot { border-radius: 3px; }
+.gc-theme[data-game="nte"] .gc-story-track::before { height: 2px; top: 7.5px; }
+.gc-theme[data-game="nte"] .gc-story-track > li[data-state="now"] .gc-story-dot::after { border-radius: 1px; }
+.gc-story-parts { display: none; }
+.gc-story-track > li:has(.gc-story-parts) .gc-story-dot { width: 30px; }
+.gc-story-track > li:has(.gc-story-parts) .gc-story-parts { display: flex; gap: 2px; }
+.gc-story-parts > i { width: 4px; height: 4px; background: color-mix(in srgb, var(--color-surface) 70%, transparent); }
+/* Change: every node is a button; the hit area is bigger than the dot */
+.gc-story-hit { display: grid; place-items: center; margin: -10px; padding: 10px; border-radius: 99px; cursor: pointer; }
+.gc-story-hit:hover .gc-story-dot, .gc-story-hit:focus-visible .gc-story-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gc) 35%, transparent); }
+.gc-story-hit:focus-visible { outline: none; }
+.gc-story-pick { display: flex; gap: 3px; padding: 2px 0; }
+.gc-story-pick > button { width: 12px; height: 13px; border-radius: 2px; border: 1px solid color-mix(in srgb, var(--gc) 50%, transparent); background: var(--color-surface); cursor: pointer; }
+.gc-story-pick > button[data-on] { background: color-mix(in srgb, var(--gc) 70%, transparent); border-color: transparent; }
+.gc-story-pick > button[data-now] { border-color: var(--gc); box-shadow: 0 0 8px color-mix(in srgb, var(--gc) 45%, transparent); }
+.gc-story-pick > button:hover, .gc-story-pick > button:focus-visible { outline: 2px solid color-mix(in srgb, var(--gc) 45%, transparent); outline-offset: 1px; }
+.gc-story-input:focus { outline: none; border-color: var(--gc); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-saver]) .gc-story-dot { transition: background-color 300ms var(--ease-standard), box-shadow 300ms var(--ease-standard), border-color 300ms var(--ease-standard); }
+}

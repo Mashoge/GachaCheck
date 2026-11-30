@@ -1,0 +1,95 @@
+// STO-1: each game's story steps and the things you can explore, for the Story panel on its game page.
+// Lists checked Nov 30, 2026 against each game's own screens and official notes:
+//   Genshin: HoYoverse's 7.2 update notes (Chapter VII Acts I–VI)
+//   WuWa:    the wiki's Chapter IV act list (Acts I–V with two segues)
+//   NTE:     the in-game Quest Review (the 1.0 chapters) and Hotta's version posts (1.1–1.5)
+// When a game adds an act, add a step at the end: saved places are kept by key, so nobody loses theirs.
+// Original names and order only; no game art or icons.
+
+export type StoryStep = {
+  key: string
+  name: string
+  /** Shown under the node: "V", "1.4". Leave out for a minor step (a WuWa segue). */
+  label?: string
+  minor?: boolean
+  /** Steps sharing a group draw as one node with a pixel per step (NTE's 1.0 chapters). */
+  group?: string
+}
+
+export type StoryChapter = { key: string; title: string; steps: StoryStep[] }
+
+export type ExploreItem = { name: string; parts?: string[] }
+
+export type GameStory = {
+  chapters: StoryChapter[]
+  /** What the numbers are called in the game: "Exploration", "Index". */
+  exploreLabel: string
+  explore: ExploreItem[]
+  /** A running event that rewards finishing some steps early, e.g. Genshin's Archon Quest bonus. */
+  bonus?: { event: RegExp; steps: string[] }
+}
+
+const WUWA_PARTS = ['Supply Chests', 'Resonance Beacons', 'Area Quests']
+
+export const STORIES: Record<string, GameStory> = {
+  genshin: {
+    chapters: [
+      {
+        key: 'g7',
+        title: 'Chapter VII · Snezhnaya',
+        steps: [
+          { key: 'g7-1', label: 'I', name: 'Everwinter Without Mercy' },
+          { key: 'g7-2', label: 'II', name: "Wraith's Nocturne" },
+          { key: 'g7-3', label: 'III', name: 'White Night, Like a Dream Upon Waking' },
+          { key: 'g7-4', label: 'IV', name: 'A Rekviem for the Underworld' },
+          { key: 'g7-5', label: 'V', name: 'Hour of Ruin' },
+          { key: 'g7-6', label: 'VI', name: 'A Yesterday Sent From Beyond' },
+        ],
+      },
+    ],
+    exploreLabel: 'Exploration',
+    explore: ['Mondstadt', 'Liyue', 'Inazuma', 'Sumeru', 'Fontaine', 'Natlan', 'Nod-Krai', 'Snezhnaya'].map((name) => ({ name })),
+    bonus: { event: /^archon quest bonus/i, steps: ['g7-5', 'g7-6'] },
+  },
+  wuwa: {
+    chapters: [
+      {
+        key: 'w4',
+        title: 'Chapter IV · Huanglong',
+        steps: [
+          { key: 'w4-1', label: 'I', name: 'The Wind Before the Storm' },
+          { key: 'w4-2', label: 'II', name: 'Xuanling Sings, Storm Quelled' },
+          { key: 'w4-s1', minor: true, name: 'Segue: The Chant of Unseen Ties' },
+          { key: 'w4-3', label: 'III', name: 'Song of the Heart Sword' },
+          { key: 'w4-s2', minor: true, name: "Segue: The Nethermancer's Requiem" },
+          { key: 'w4-4', label: 'IV', name: 'Simulacrum of the Heart' },
+          { key: 'w4-5', label: 'V', name: 'A Bouquet for Tomorrow' },
+        ],
+      },
+    ],
+    exploreLabel: 'Exploration',
+    explore: ['Huanglong', 'The Black Shores', 'Rinascita', 'Roya Frostlands'].map((name) => ({ name, parts: WUWA_PARTS })),
+  },
+  nte: {
+    chapters: [
+      {
+        key: 'n-main',
+        title: 'Main episodes',
+        steps: [
+          { key: 'n-10a', group: '1.0', label: '1.0', name: 'Unforeseen Yet Foretold' },
+          { key: 'n-10b', group: '1.0', label: '1.0', name: 'Good Business, Better Treasure' },
+          { key: 'n-10c', group: '1.0', label: '1.0', name: 'Love that Begins with Lies' },
+          { key: 'n-10d', group: '1.0', label: '1.0', name: 'Deal? Deal!' },
+          { key: 'n-10e', group: '1.0', label: '1.0', name: 'A Research in Scarlet' },
+          { key: 'n-11', label: '1.1', name: 'Dreamwalk Corridor' },
+          { key: 'n-12', label: '1.2', name: 'Fighting with a Dragon' },
+          { key: 'n-13', label: '1.3', name: 'Fogden Game' },
+          { key: 'n-14', label: '1.4', name: 'The Witch' },
+          { key: 'n-15', label: '1.5', name: 'Meet Me in the Data Stream' },
+        ],
+      },
+    ],
+    exploreLabel: 'Index',
+    explore: ['Characters', 'Anomalies', 'City Life', 'Glossaries', 'Arc'].map((name) => ({ name })),
+  },
+}

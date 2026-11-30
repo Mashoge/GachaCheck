@@ -1,12 +1,13 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useState } from 'react'
 import SpendPrompt from '../../components/SpendPrompt'
 import { findPreset, findServer } from '../../data/presets'
 import { meterStates, staleFor } from '../../lib/stamina'
 import { dailyPeriod, formatDuration, formatWhen, weeklyPeriod } from '../../lib/time'
 import { clockOf, dailiesLeft, isSkippedNow, isTaskSkipped, isVisible, periodCompletionIds, taskProgress, type Task, type TodayData } from '../../lib/today'
 import { useBulkUndo } from '../../components/bulkUndo/useBulkUndo'
-import { Button, cx, RestIcon } from '../../components/ui'
-import { Check, CountedRow, EndDateEditor, EndgameActions, EndgameSkip, LookSwitch, MeterCard, TaskRow, type SkipControl } from './GameParts'
+import { Button, RestIcon } from '../../components/ui'
+import { Check, CountedRow, EndDateEditor, EndgameActions, EndgameSkip, LookSwitch, MeterCard, Panel, TaskRow, type SkipControl } from './GameParts'
+import StoryPanel from './StoryPanel'
 import { GameIcon } from '../../components/GameIcon'
 import { useGameIcons } from '../../lib/useGameIcons'
 import { useGameFonts } from '../../lib/gameFonts'
@@ -350,6 +351,8 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
             )}
           </Panel>
 
+          {game.preset_id && <StoryPanel gameId={game.id} presetId={game.preset_id} events={events} now={now} />}
+
           {goals.length > 0 && (
             <Panel label="Goals">
               <div className="flex flex-col [&>*:last-child]:border-b-0">
@@ -380,18 +383,5 @@ function Stat({ label, value }: { label: string; value: string }) {
       <span className="gc-label">{label}</span>
       <span className="gc-stat-num font-display text-base font-semibold">{value}</span>
     </span>
-  )
-}
-
-/** One section of the page: a panel with a spaced label, and its numbers or buttons on the right. */
-function Panel({ label, aside, className, children }: { label: string; aside?: ReactNode; className?: string; children: ReactNode }) {
-  return (
-    <section className={cx('gc-panel overflow-hidden rounded-2xl border border-line bg-surface px-4', className)}>
-      <div className="gc-panel-head -mx-4 flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2">
-        <h2 className="gc-label gc-panel-label">{label}</h2>
-        {aside && <span className="flex items-center gap-3">{aside}</span>}
-      </div>
-      {children}
-    </section>
   )
 }

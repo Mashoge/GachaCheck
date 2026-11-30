@@ -46,7 +46,7 @@ Only the publishable key belongs here. Secret keys never go into the web app.
 ## Database
 
 Migrations in `supabase/migrations/` are applied in name order with the Supabase CLI
-(`npx supabase db push` against the linked project).
+(`npx supabase db push --remote` against the linked project; without `--remote` the CLI aims at a local stack).
 
 `src/lib/database.types.ts` describes the tables for TypeScript. Some entries were added by hand;
 keep it in step with the migrations.

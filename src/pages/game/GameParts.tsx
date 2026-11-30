@@ -4,7 +4,7 @@ import { overCapBy, type MeterRow, type MeterState } from '../../lib/stamina'
 import { spendButtons } from '../../data/presets'
 import { zonedTime } from '../../lib/time'
 import type { Task } from '../../lib/today'
-import { Button, EventsIcon, Input, MoonIcon, SkipIcon, SunIcon } from '../../components/ui'
+import { Button, cx, EventsIcon, Input, MoonIcon, SkipIcon, SunIcon } from '../../components/ui'
 import { setLookChoice, type GameLookChoice, type GameMode } from '../../lib/gameMode'
 
 /**
@@ -328,5 +328,18 @@ export function MeterCard({ state, row, sub, estimated, onSet }: { state: MeterS
         </div>
       )}
     </div>
+  )
+}
+
+/** One section of the page: a panel with a spaced label, and its numbers or buttons on the right. */
+export function Panel({ label, aside, className, children }: { label: string; aside?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section className={cx('gc-panel overflow-hidden rounded-2xl border border-line bg-surface px-4', className)}>
+      <div className="gc-panel-head -mx-4 flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2">
+        <h2 className="gc-label gc-panel-label">{label}</h2>
+        {aside && <span className="flex items-center gap-3">{aside}</span>}
+      </div>
+      {children}
+    </section>
   )
 }

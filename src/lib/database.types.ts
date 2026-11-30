@@ -249,6 +249,33 @@ export type Database = {
           },
         ]
       }
+      game_story: {
+        Row: {
+          exploration: Json
+          game_id: string
+          status: string
+          step_key: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          exploration?: Json
+          game_id: string
+          status?: string
+          step_key?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          exploration?: Json
+          game_id?: string
+          status?: string
+          step_key?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       games: {
         Row: {
           created_at: string
