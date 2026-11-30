@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { STORIES, type GameStory } from '../../data/story'
 import { messageOf } from '../../lib/errors'
-import { explorationSummary, formatAmount, loadStory, nextStep, parseAmount, partKey, ratioOf, saveStory, trackFor, type Amount, type StoryRow, type TrackNode } from '../../lib/story'
+import { amountChars, explorationSummary, formatAmount, loadStory, nextStep, parseAmount, partKey, ratioOf, saveStory, trackFor, type Amount, type StoryRow, type TrackNode } from '../../lib/story'
 import { formatDuration, formatWhen } from '../../lib/time'
 import type { EventRow } from '../../lib/today'
 import { Button, cx } from '../../components/ui'
@@ -150,7 +150,7 @@ function StoryNode({ node, editing, onPick }: { node: TrackNode; editing: boolea
 
 function Explore({ story, row, editing, onSave }: { story: GameStory; row: StoryRow; editing: boolean; onSave: (next: StoryRow['exploration']) => void }) {
   const values = row.exploration
-  const { open, complete, unset } = explorationSummary(story, values)
+  const { open, done, unset } = explorationSummary(story, values)
   const set = (key: string, a: Amount | null) => {
     const next = { ...values }
     if (a) next[key] = a
@@ -182,39 +182,39 @@ function Explore({ story, row, editing, onSave }: { story: GameStory; row: Story
     )
   }
 
-  if (open.length === 0 && complete === 0) return null // nothing typed in yet: "Change" is where it starts
+  if (open.length === 0 && done.length === 0) return null // nothing typed in yet: "Change" is where it starts
 
   return (
     <div className="-mx-4 border-t border-line px-4 py-3">
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <p className="gc-label">{story.exploreLabel}</p>
-        <span className="text-xs text-muted">
-          {[complete > 0 && `${complete}${open.length > 0 ? ' more' : ''} at 100%`, unset > 0 && `${unset} not set`].filter(Boolean).join(' · ')}
-        </span>
+        {unset > 0 && <span className="text-xs text-muted">{unset} not set</span>}
       </div>
-      {open.length > 0 && (
-        <ul className="flex flex-col gap-2.5">
-          {open.map(({ name, amount }) => {
-            const item = story.explore.find((e) => e.name === name)
-            const parts = (item?.parts ?? []).map((p) => ({ p, a: values[partKey(name, p)] })).filter((x) => x.a)
-            return (
-              <li key={name}>
-                <Bar label={name} amount={amount} />
-                {parts.length > 0 && (
-                  <ul className="gc-story-sub mt-2 ml-1 flex flex-col gap-1.5 border-l pl-3">
-                    {parts.map(({ p, a }) => (
-                      <li key={p} className="flex items-center justify-between text-xs">
-                        <span className="text-muted">{p}</span>
-                        <span className="tabular-nums" data-full={ratioOf(a!) >= 1 || undefined}>{formatAmount(a!)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      <ul className="flex flex-col gap-2.5">
+        {open.map(({ name, amount }) => {
+          const item = story.explore.find((e) => e.name === name)
+          const parts = (item?.parts ?? []).map((p) => ({ p, a: values[partKey(name, p)] })).filter((x) => x.a)
+          return (
+            <li key={name}>
+              <Bar label={name} amount={amount} />
+              {parts.length > 0 && (
+                <ul className="gc-story-sub mt-2 ml-1 flex flex-col gap-1.5 border-l pl-3">
+                  {parts.map(({ p, a }) => (
+                    <li key={p} className="flex items-center justify-between text-xs">
+                      <span className="text-muted">{p}</span>
+                      <span className="tabular-nums" data-full={ratioOf(a!) >= 1 || undefined}>{formatAmount(a!)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )
+        })}
+        {/* Finished ones stay listed, quieter, after what's still open */}
+        {done.map(({ name, amount }) => (
+          <li key={name} className="gc-story-done"><Bar label={name} amount={amount} /></li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -244,6 +244,7 @@ function AmountField({ label, value, onSave, small }: { label: string; value?: A
     onSave(a)
   }
   return (
+    <>
     <label className={cx('flex items-center justify-between gap-3', small ? 'text-xs text-muted' : 'text-sm')}>
       <span className="min-w-0 truncate">{label}</span>
       <input
@@ -251,11 +252,14 @@ function AmountField({ label, value, onSave, small }: { label: string; value?: A
         value={text}
         placeholder="—"
         aria-invalid={bad || undefined}
-        onChange={(e) => setText(e.target.value)}
+        maxLength={9}
+        onChange={(e) => { setText(amountChars(e.target.value)); setBad(false) }}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         className={cx('gc-story-input w-20 rounded-md border border-line bg-transparent px-2 text-right tabular-nums text-ink', small ? 'h-7' : 'h-8', bad && 'border-urgent')}
       />
     </label>
+    {bad && <p role="alert" className="mt-1 text-right text-xs text-urgent">Use 0–100, or a count like 77/91</p>}
+    </>
   )
 }

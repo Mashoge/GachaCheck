@@ -49,7 +49,8 @@ export const STORIES: Record<string, GameStory> = {
     ],
     exploreLabel: 'Exploration',
     explore: ['Mondstadt', 'Liyue', 'Inazuma', 'Sumeru', 'Fontaine', 'Natlan', 'Nod-Krai', 'Snezhnaya'].map((name) => ({ name })),
-    bonus: { event: /^archon quest bonus/i, steps: ['g7-5', 'g7-6'] },
+    // The bonus window for Acts V–VI: the collector lists it under the act's own name
+    bonus: { event: /^(hour of ruin|archon quest bonus)\b/i, steps: ['g7-5', 'g7-6'] },
   },
   wuwa: {
     chapters: [

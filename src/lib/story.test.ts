@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./supabase', () => ({ supabase: {} }))
 
 import { STORIES } from '../data/story'
-import { explorationSummary, formatAmount, nextStep, parseAmount, STORY_END, trackFor } from './story'
+import { amountChars, explorationSummary, formatAmount, nextStep, parseAmount, STORY_END, trackFor } from './story'
 
 const genshin = STORIES.genshin
 const nte = STORIES.nte
@@ -83,9 +83,19 @@ describe('explorationSummary', () => {
     const s = explorationSummary(genshin, { Natlan: { v: 74 }, Snezhnaya: { v: 12 }, Mondstadt: { v: 100 }, Liyue: { v: 100 } })
     expect(s.open.map((o) => o.name)).toEqual(['Snezhnaya', 'Natlan'])
     expect(s.complete).toBe(2)
+    expect(s.done.map((d) => d.name)).toEqual(['Mondstadt', 'Liyue'])
     expect(s.unset).toBe(4)
   })
   it('counts a full count as complete', () => {
     expect(explorationSummary(nte, { 'City Life': { v: 13, of: 13 } }).complete).toBe(1)
+  })
+})
+
+describe('amountChars', () => {
+  it('keeps digits, dot, percent and slash only', () => {
+    expect(amountChars('not sure')).toBe(' ')
+    expect(amountChars('86%')).toBe('86%')
+    expect(amountChars('77/91abc')).toBe('77/91')
+    expect(amountChars('1234567890123')).toBe('123456789')
   })
 })

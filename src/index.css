@@ -1589,3 +1589,5 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-saver]) .gc-story-dot { transition: background-color 300ms var(--ease-standard), box-shadow 300ms var(--ease-standard), border-color 300ms var(--ease-standard); }
 }
+.gc-story-done { opacity: 0.6; }
+.gc-story-done .gc-meter > i { background: color-mix(in srgb, var(--gc) 45%, transparent); }

@@ -77,20 +77,23 @@ export function parseAmount(text: string): Amount | null | undefined {
 export const ratioOf = (a: Amount) => (a.of ? a.v / a.of : a.v / 100)
 export const formatAmount = (a: Amount) => (a.of ? `${a.v}/${a.of}` : `${a.v}%`)
 
-/** The numbers worth showing: what's still open (least explored first), how many are done, how many unset. */
+/** What you've entered: still open (least explored first), then the finished ones in the game's order; and how many are unset. */
 export function explorationSummary(story: GameStory, values: Exploration) {
   const open: { name: string; amount: Amount }[] = []
-  let complete = 0
+  const done: { name: string; amount: Amount }[] = []
   let unset = 0
   for (const item of story.explore) {
     const a = values[item.name]
     if (!a) unset++
-    else if (ratioOf(a) >= 1) complete++
+    else if (ratioOf(a) >= 1) done.push({ name: item.name, amount: a })
     else open.push({ name: item.name, amount: a })
   }
   open.sort((x, y) => ratioOf(x.amount) - ratioOf(y.amount))
-  return { open, complete, unset }
+  return { open, done, complete: done.length, unset }
 }
+
+/** Only what an amount can be typed with: digits, one dot, "%" and "/". Letters never get in. */
+export const amountChars = (text: string) => text.replace(/[^0-9./% ]/g, '').slice(0, 9)
 
 /** The key a part of a region is saved under, e.g. "Roya Frostlands / Supply Chests". */
 export const partKey = (region: string, part: string) => `${region} / ${part}`
