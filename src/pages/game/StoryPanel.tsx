@@ -9,14 +9,16 @@ import { Panel } from './GameParts'
 
 /**
  * STO-2: your place in the story next to the reset times in the page header ("Story Act V"), so it's seen
- * without scrolling. A tap brings the panel into view. Only once you track the story.
+ * without scrolling. A tap brings the panel into view. Before you've answered the invite it says "Set up",
+ * so the invite can be found too.
  */
 export function StoryJump({ state }: { state: GameStoryState }) {
   const { story, row } = state
-  if (!story || !row || row.status !== 'on') return null
-  const track = trackFor(story, row.step_key)
-  const now = track.now
-  const value = track.caughtUp ? 'Caught up' : !now ? 'Not started' : now.minor ? 'Segue' : `${story.stepWord} ${now.label}`
+  // Still loading, or "Not for this game": nothing. Never answered: "Set up", which leads to the invite.
+  if (!story || row === undefined || row?.status === 'off') return null
+  const track = row ? trackFor(story, row.step_key) : null
+  const now = track?.now ?? null
+  const value = !track ? 'Set up' : track.caughtUp ? 'Caught up' : !now ? 'Not started' : now.minor ? 'Segue' : `${story.stepWord} ${now.label}`
   const go = () => {
     const el = document.getElementById(STORY_PANEL_ID)
     if (!el) return
