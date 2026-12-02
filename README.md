@@ -3,7 +3,7 @@
 <!-- Banner: add docs/images/banner.png and uncomment the line below -->
 <!-- <img src="docs/images/banner.png" alt="GachaCheck" width="100%"> -->
 
-# GachaCheck
+# GachaCheck (still thinking of another name)
 
 *A calm daily companion for gacha games: what you'd lose first, live stamina, reset countdowns and Discord
 reminders, for Genshin Impact, Wuthering Waves and Neverness to Everness.*
