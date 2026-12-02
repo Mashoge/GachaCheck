@@ -177,6 +177,26 @@ export function essentialGroups(data: TodayData, now: Date): EssentialGroup[] {
         completionIds: (data.completions.get(task.id) ?? []).filter((c) => new Date(c.at) >= p.period!.start).map((c) => c.id),
       })
     }
+    // TOD-11: a counted "N a week" task (To Temper Thyself) on a day with no spare days: an essential for the
+    // day. Judged as the day began, so it stays (ticked) once today is in instead of vanishing
+    for (const task of game.tasks) {
+      if (task.weekly_target == null || task.frequency !== 'daily' || !isVisible(task) || isTaskSkipped(task, now)) continue
+      const p = taskProgress(task, data, clock, now)
+      if (!p.period?.end || p.period.start > now) continue
+      const before = { ...p, count: p.count - (p.today ? 1 : 0), today: false, done: false }
+      const pace = countedPace(before, now)
+      if (pace.slack !== 0) continue
+      const day = dailyPeriod(clock, now)
+      chips.push({
+        item: {
+          task, gameId: game.id, presetId, gameName: game.name, periodStart: p.period.start, dueAt: day.end ?? p.period.end,
+          kind: 'daily', essential: true,
+          counted: { count: p.count, target: p.target, level: p.today ? 'spare' : paceOf(before, now).level },
+        },
+        done: p.today,
+        completionIds: (data.completions.get(task.id) ?? []).filter((c) => new Date(c.at) >= day.start).map((c) => c.id),
+      })
+    }
     for (const item of endgame.filter((i) => i.gameId === game.id)) chips.push({ item, done: false, completionIds: [] })
     if (chips.length === 0) continue
     const daily = chips.find((c) => c.item.kind === 'daily')

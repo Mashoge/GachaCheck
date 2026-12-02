@@ -31,3 +31,23 @@ describe('Essentials banners (UX-10)', () => {
     expect(essentialGroups(d, MON_NOON)).toEqual([])
   })
 })
+
+describe('Counted weeklies on the Essentials card (TOD-11)', () => {
+  const FRI_NOON = new Date('2026-11-20T12:00:00+08:00') // Fri, Sat, Sun left
+  const with_ = (days: string[]) =>
+    ({
+      games: [game('genshin', [task('G commissions', 'commissions'), task('Temper', 'temper', { weekly_target: 5, optional: true })])],
+      completions: new Map([['Temper', days.map((d, i) => ({ id: `t${i}`, at: `${d}T10:00:00+08:00` }))]]),
+      events: [],
+    }) as unknown as TodayData
+  const temper = (d: TodayData) => essentialGroups(d, FRI_NOON)[0].chips.find((c) => c.item.task.title === 'Temper')
+
+  it('joins on a day with no spare days, and stays ticked once today is in', () => {
+    expect(temper(with_(['2026-11-16', '2026-11-17']))).toMatchObject({ done: false, item: { counted: { count: 2, target: 5, level: 'tight' } } })
+    expect(temper(with_(['2026-11-16', '2026-11-17', '2026-11-20']))).toMatchObject({ done: true, completionIds: ['t2'] })
+  })
+  it('stays off with days to spare, or out of reach', () => {
+    expect(temper(with_(['2026-11-16', '2026-11-17', '2026-11-18']))).toBeUndefined()
+    expect(temper(with_(['2026-11-16']))).toBeUndefined()
+  })
+})

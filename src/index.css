@@ -900,8 +900,8 @@
 .gc-ecol[data-game="genshin"]:not([data-urgency]):not([data-done]) { border-color: #5a4a2c; }
 .gc-ecol[data-game="genshin"] .gc-ecol-title, .gc-ecol[data-game="genshin"] .gc-ecol-banner { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-spacing: 0.01em; color: #f1e4c4; }
 .gc-ecol[data-game="genshin"] .gc-echip { color: #efe6d2; }
-.gc-ecol[data-game="genshin"] .gc-echip-box { rotate: 45deg; width: 11px; height: 11px; border-radius: 2px; border-color: #d9b56a; margin-inline: 2px; }
-.gc-ecol[data-game="genshin"] .gc-echip-box > svg { rotate: -45deg; }
+.gc-ecol[data-game="genshin"] .gc-echip-box { rotate: 45deg; width: 11px; height: 11px; overflow: hidden; border-radius: 2px; border-color: #d9b56a; margin-inline: 2px; }
+.gc-ecol[data-game="genshin"] .gc-echip-box > svg { rotate: -45deg; width: 8px; height: 8px; } /* fits inside the 11px diamond */
 .gc-ecol[data-game="genshin"] .gc-echip[data-done] .gc-echip-box { background: #d9b56a; border-color: #d9b56a; color: #2a2418; }
 .gc-ecol[data-game="genshin"] .gc-etrack-node { width: 16px; height: 16px; border-color: #8a7446; }
 .gc-ecol[data-game="genshin"] .gc-etrack-node[data-on] { background: #d9b56a; border-color: #f1e4c4; box-shadow: 0 0 0 3px #d9b56a33; }
@@ -1679,3 +1679,10 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
   100% { transform: scale(1); }
 }
 @keyframes gc-mark-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* TOD-11: the week's stars on an Essentials card stay unstruck when the row is done */
+.gc-echip[data-done]:has(.gc-echip-week) { text-decoration: none; }
+.gc-echip[data-done]:has(.gc-echip-week) .gc-echip-title { text-decoration: line-through; }
+/* A row with a second line (the week's stars) keeps its box beside the title, like the one-line rows */
+.gc-echip:has(.gc-echip-week) { align-items: flex-start; }
+.gc-echip:has(.gc-echip-week) .gc-echip-box { margin-top: 2px; }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Button, CheckIcon } from './ui'
 import { GameIcon } from './GameIcon'
+import { WeekMarks } from './WeekMarks'
 import { DeadlineTag } from './DeadlineTag'
 import { SHORT, type DoNextItem, type EssentialGroup } from '../lib/doNext'
 import { useUndoableTicks } from '../lib/useUndoableTicks'
@@ -132,8 +133,24 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
                         >
                           <span className="gc-echip-box grid size-4 shrink-0 place-items-center border">{isDone && <CheckIcon size={12} />}</span>
                           <span className="min-w-0 flex-1">
-                            {c.item.task.title}
+                            <span className="gc-echip-title">{c.item.task.title}</span>
                             {c.item.kind === 'endgame' && <span className="block text-xs text-muted">ends in {formatDuration(c.item.dueAt.getTime() - now.getTime())}</span>}
+                            {/* The card is narrow: the week's stars and the word go on their own line under the title */}
+                            {c.item.counted && (
+                              <span className="gc-echip-week mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <WeekMarks
+                                  presetId={c.item.presetId}
+                                  count={c.item.counted.count + (t ? 1 : 0)}
+                                  target={c.item.counted.target}
+                                  level={isDone ? 'calm' : c.item.counted.level}
+                                  label={isDone ? 'done today' : c.item.counted.level === 'last' ? 'last chance today' : 'no days to spare'}
+                                  scale={0.85}
+                                />
+                                {!isDone && (
+                                  <span className="gc-pace-word whitespace-nowrap" data-level={c.item.counted.level}>{c.item.counted.level === 'last' ? 'Last chance today' : 'No days to spare'}</span>
+                                )}
+                              </span>
+                            )}
                           </span>
                           {isDone && g.presetId !== 'genshin' && <span className="gc-echip-state shrink-0 text-[11px] font-semibold">{g.presetId === 'nte' ? 'Fulfilled' : 'Claimed'}</span>}
                         </button>
