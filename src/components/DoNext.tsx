@@ -6,6 +6,7 @@ import { Check } from '../pages/game/GameParts'
 import { doNextItems, essentialGroups, type DoNextItem, type DoNextView } from '../lib/doNext'
 import { EssentialBanners } from './EssentialBanners'
 import type { TodayData } from '../lib/today'
+import { WeekMarks } from './WeekMarks'
 import { DeadlineTag } from './DeadlineTag'
 import { formatDuration } from '../lib/time'
 import { useUndoableTicks } from '../lib/useUndoableTicks'
@@ -131,7 +132,24 @@ export function DoNext({ data, now, icons, done, total, nextResetAt, weekliesLef
                   <span className={`min-w-0 flex-1 text-sm ${t ? 'text-muted line-through' : ''}`}>
                     {item.task.title}
                     {item.kind === 'weekly' && <span className="ml-2 text-xs text-muted">weekly</span>}
+                    {item.counted && !t && (
+                      <span className="mt-0.5 block">
+                        <span className="gc-pace-word" data-level={item.counted.level}>
+                          {item.counted.level === 'last' ? 'Last chance today' : 'No days to spare'}
+                        </span>
+                      </span>
+                    )}
                   </span>
+                  {item.counted && (
+                    <WeekMarks
+                      presetId={item.presetId}
+                      count={item.counted.count + (t ? 1 : 0)}
+                      target={item.counted.target}
+                      level={t ? 'calm' : item.counted.level}
+                      label={item.counted.level === 'last' ? 'last chance today' : 'no days to spare'}
+                      scale={1.1}
+                    />
+                  )}
                 </button>
                 {t ? (
                   <Button size="sm" variant="link" onClick={() => undo(item.task.id)} aria-label={`Undo ${item.task.title}`}>Undo</Button>

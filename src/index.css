@@ -1597,3 +1597,79 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 .gc-story-jump:hover .gc-stat-num { text-decoration-color: var(--gc); }
 .gc-story-jump:focus-visible { outline: 2px solid var(--gc); outline-offset: 3px; }
 #story-panel { scroll-margin-top: 88px; }
+
+/* ============================================================
+   TOD-11: a counted weekly's days (WeekMarks.tsx), in the game's own language. Lit marks in the game's
+   colour (Genshin's stars also draw the constellation line to each lit star); the next one lit in the
+   alert colour when today can't be skipped: amber with no days to spare, red on the last chance, where
+   it flickers slowly like a star about to go out. Marks the week can't reach any more are dashed. A
+   newly counted star lights up once. Never any motion with reduced motion or Data saver.
+   ============================================================ */
+.gc-marks { --mk: var(--gc); --lv: #f39c4a; display: inline-flex; flex: none; align-items: center; gap: 8px; }
+.gc-marks[data-level="last"] { --lv: #ff5d4d; }
+/* Outside a game's page (Do next on Today) the marks still wear their game's colour */
+.gc-marks[data-game="genshin"] { --mk: #e2c27e; }
+.gc-marks[data-game="wuwa"] { --mk: var(--color-game-wuwa); }
+.gc-marks[data-game="nte"] { --mk: var(--color-game-nte); }
+.gc-theme .gc-marks { --mk: var(--gc); }
+.gc-marks svg { overflow: visible; }
+.gc-marks line { stroke: color-mix(in srgb, var(--mk) 22%, transparent); stroke-width: 0.8; }
+.gc-marks line[data-mark="lit"] { stroke: color-mix(in srgb, var(--mk) 75%, transparent); stroke-width: 1; }
+.gc-marks [data-mark="open"], .gc-marks [data-mark="out"] { fill: none; stroke: color-mix(in srgb, var(--mk) 50%, transparent); stroke-width: 1; }
+.gc-marks [data-mark="out"] { stroke-dasharray: 1.4 1.8; opacity: 0.45; }
+.gc-marks [data-mark="lit"] { fill: var(--mk); stroke: none; filter: drop-shadow(0 0 2px color-mix(in srgb, var(--mk) 55%, transparent)); }
+.gc-marks [data-mark="need"] { fill: color-mix(in srgb, var(--lv) 22%, transparent); stroke: var(--lv); stroke-width: 1.2; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lv) 65%, transparent)); }
+.gc-marks g > circle { fill: none; }
+.gc-marks g[data-mark] > circle { stroke: inherit; }
+.gc-marks g[data-mark="lit"] > circle { stroke: var(--mk); stroke-width: 1.2; fill: none; }
+.gc-marks g[data-mark="lit"] { filter: none; }
+.gc-marks .gc-mark-core { fill: var(--mk); }
+.gc-marks g[data-mark="need"] > circle { fill: color-mix(in srgb, var(--lv) 22%, transparent); stroke: var(--lv); stroke-width: 1.2; }
+.gc-marks-count { min-width: 2.2em; font: 600 0.75rem/1 var(--font-display); color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.gc-marks-count > small { font-size: 1em; font-weight: 500; color: var(--color-muted); }
+/* On the game page the marks are the button that opens − / + */
+.gc-marks-btn { cursor: pointer; padding: 6px 8px; margin: -6px -4px; border-radius: 10px; background: none; border: 0; }
+.gc-marks-btn:hover, .gc-marks-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--mk) 10%, transparent); }
+.gc-marks-btn:focus-visible { outline: 2px solid var(--mk); outline-offset: 1px; }
+/* Genshin's light Day look: deeper gold and alert colours on the cream page */
+.gc-theme[data-game="genshin"][data-mode="day"] .gc-marks { --mk: #a77a2c; --lv: #b8580c; }
+.gc-theme[data-game="genshin"][data-mode="day"] .gc-marks[data-level="last"] { --lv: #c62f20; }
+.gc-theme[data-mode="day"] .gc-marks-count { color: #2b2620; }
+.gc-theme[data-mode="day"] .gc-marks-count > small { color: #625b4d; }
+
+/* The words: calm grey, amber with one day to spare, orange with none, a soft red chip on the last chance */
+.gc-pace-word { font-size: 0.75rem; color: var(--color-muted); }
+.gc-pace-word[data-level="spare"] { color: #f2c14e; }
+.gc-pace-word[data-level="tight"] { color: #f39c4a; font-weight: 600; }
+.gc-pace-word[data-level="last"] {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; font-weight: 600;
+  color: #ff8a7a; background: rgb(255 93 77 / 0.14); box-shadow: inset 0 0 0 1px rgb(255 93 77 / 0.35);
+}
+/* Day look: darker shades, all at least 4.5:1 on the cream page */
+.gc-theme[data-mode="day"] .gc-pace-word { color: #625b4d; }
+.gc-theme[data-mode="day"] .gc-pace-word[data-level="spare"] { color: #7a5506; }
+.gc-theme[data-mode="day"] .gc-pace-word[data-level="tight"] { color: #9a4a08; }
+.gc-theme[data-mode="day"] .gc-pace-word[data-level="last"] { color: #a8281b; background: rgb(200 47 32 / 0.1); box-shadow: inset 0 0 0 1px rgb(200 47 32 / 0.3); }
+/* Out of reach this week: the row steps back */
+.gc-counted[data-out] .gc-marks { opacity: 0.8; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-saver]) .gc-marks[data-level="last"] [data-mark="need"] { animation: gc-mark-fading 3.2s ease-in-out infinite; }
+  /* A day counted: the star blooms in and the line to it draws, once */
+  :root:not([data-saver]) .gc-marks [data-mark="lit"][data-fresh] { animation: gc-mark-bloom 700ms var(--ease-standard); }
+  :root:not([data-saver]) .gc-marks line[data-fresh] { stroke-dasharray: 1; animation: gc-mark-draw 600ms var(--ease-standard); }
+}
+/* A star about to go out: dims unevenly and comes back, never off */
+@keyframes gc-mark-fading {
+  0%, 100% { opacity: 1; }
+  30% { opacity: 0.45; }
+  38% { opacity: 0.85; }
+  55% { opacity: 0.3; }
+  70% { opacity: 0.9; }
+}
+@keyframes gc-mark-bloom {
+  0% { transform: scale(0.3); opacity: 0.3; filter: drop-shadow(0 0 0 transparent); }
+  55% { transform: scale(1.35); opacity: 1; filter: drop-shadow(0 0 6px var(--mk)); }
+  100% { transform: scale(1); }
+}
+@keyframes gc-mark-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

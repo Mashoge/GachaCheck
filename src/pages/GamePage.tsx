@@ -81,7 +81,7 @@ export default function GamePage() {
           data={data}
           now={now}
           quick={quick}
-          onTick={(task, periodStart) => addCompletion(task.id, periodStart)}
+          onTick={(task, periodStart, at) => addCompletion(task.id, periodStart, at)}
           onRemove={(task, ids) => removeCompletions(task.id, ids)}
           onSetMeter={(meterId, value) => void setMeterValue(game, meterId, value)}
           onSetEndDate={(task, endsAt, startDay, cycleOver) => void saveEndDate(task, endsAt, startDay, cycleOver)}

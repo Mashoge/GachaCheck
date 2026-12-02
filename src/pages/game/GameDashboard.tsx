@@ -7,6 +7,7 @@ import { clockOf, dailiesLeft, isSkippedNow, isTaskSkipped, isVisible, periodCom
 import { useBulkUndo } from '../../components/bulkUndo/useBulkUndo'
 import { Button, RestIcon } from '../../components/ui'
 import { Check, CountedRow, EndDateEditor, EndgameActions, EndgameSkip, LookSwitch, MeterCard, Panel, TaskRow, type SkipControl } from './GameParts'
+import { paceOf } from '../../lib/doNext'
 import StoryPanel, { StoryJump } from './StoryPanel'
 import { useGameStory } from './useGameStory'
 import { GameIcon } from '../../components/GameIcon'
@@ -21,7 +22,7 @@ type Props = {
   data: TodayData
   now: Date
   quick: boolean
-  onTick: (task: Task, periodStart: Date) => Promise<string | null>
+  onTick: (task: Task, periodStart: Date, at?: Date) => Promise<string | null>
   onRemove: (task: Task, ids: string[]) => Promise<boolean>
   onSetMeter: (meterId: string, value: number) => void
   onSetEndDate: (task: Task, endsAt: string, startDay: string | null, cycleOver: boolean) => void
@@ -64,6 +65,24 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
 
   const progressOf = (t: Task) => taskProgress(t, data, clock, now)
   const completionIds = (t: Task) => periodCompletionIds(t, data, clock, now)
+  // TOD-11: "Adjust +" fills in the latest earlier day this week with nothing counted (null: none left)
+  const freePastDay = (t: Task): Date | null => {
+    const week = progressOf(t).period
+    if (!week) return null
+    const ats = (data.completions.get(t.id) ?? []).map((c) => new Date(c.at).getTime())
+    const todayStart = dailyPeriod(clock, now).start.getTime()
+    for (let k = 1; k <= 7; k++) {
+      const start = todayStart - k * 86_400_000
+      if (start < week.start.getTime()) break
+      if (!ats.some((a) => a >= start && a < start + 86_400_000)) return new Date(start + 12 * 3_600_000)
+    }
+    return null
+  }
+  // TOD-11: a counted task's tick for today only (what "take today back" removes)
+  const todayIds = (t: Task) => {
+    const start = dailyPeriod(clock, now).start.getTime()
+    return (data.completions.get(t.id) ?? []).filter((c) => new Date(c.at).getTime() >= start).map((c) => c.id)
+  }
   const skippedNow = (t: Task) => isTaskSkipped(t, now)
 
   // SUP-5: Skip lasts until the end of the task's current cycle. Goals have no cycle, and a mode that hasn't
@@ -243,7 +262,17 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
                 <div className="flex flex-col [&>*:last-child]:border-b-0">
                   {shown.map((t) =>
                     t.weekly_target ? (
-                      <CountedRow key={t.id} task={t} progress={progressOf(t)} onAdd={() => onTick(t, progressOf(t).period!.start)} onUndo={() => onRemove(t, completionIds(t).slice(-1))} skip={skipOf(t)} />
+                      <CountedRow
+                        key={t.id}
+                        task={t}
+                        presetId={game.preset_id ?? ''}
+                        progress={progressOf(t)}
+                        pace={progressOf(t).target > 1 ? paceOf(progressOf(t), now) : null}
+                        onToggleToday={() => (progressOf(t).today ? onRemove(t, todayIds(t)) : onTick(t, progressOf(t).period!.start))}
+                        onAdd={freePastDay(t) ? () => onTick(t, progressOf(t).period!.start, freePastDay(t)!) : undefined}
+                        onUndo={() => onRemove(t, completionIds(t).slice(-1))}
+                        skip={skipOf(t)}
+                      />
                     ) : (
                       <Fragment key={t.id}>
                         <TaskRow task={t} done={progressOf(t).done} onToggle={() => toggle(t)} skip={skipOf(t)} />

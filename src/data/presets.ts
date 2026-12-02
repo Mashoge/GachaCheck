@@ -75,7 +75,7 @@ const endgame = (key: string, title: string, schedule: Partial<PresetTask>): Pre
 export const PRESETS: GamePreset[] = [
   {
     id: 'genshin',
-    version: 7,
+    version: 8,
     lastChecked: '2026-11-08',
     name: 'Genshin Impact',
     taskExample: 'e.g. Build Columbina',              // Genshin
@@ -97,8 +97,8 @@ export const PRESETS: GamePreset[] = [
       daily('teapot-daily', 'Teapot: Realm Currency + Companionship EXP'),
       daily('bp-daily', 'Claim battle pass', { note: 'Unclaimed daily missions are lost at reset', essential: true }),
       daily('welkin', 'Claim Welkin Moon', { optional: true }),
-      daily('temper', 'To Temper Thyself: 120 Resin + commissions', {
-        optional: true, weeklyTarget: 5, note: '5 days a week for 8 weeks earns a free constellation',
+      daily('temper', 'To Temper Thyself', {
+        optional: true, weeklyTarget: 5, note: 'A day counts with 4 commissions and 120 Resin. 5 days a week for 8 weeks earns a free constellation',
       }),
       daily('mail', 'Check mail', { optional: true }),
       weekly('weekly-bosses', 'Weekly bosses', { note: 'First 3 claims cost less Resin' }),

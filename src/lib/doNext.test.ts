@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doNextItems, weekEndGroups } from './doNext'
+import { countedPace, doNextItems, paceOf, weekEndGroups } from './doNext'
 import type { Game, Task, TodayData } from './today'
 
 const MON_NOON = new Date('2026-11-16T12:00:00+08:00')
@@ -76,5 +76,60 @@ describe('Do next (TOD-9)', () => {
     const [item] = doNextItems(data([game('genshin', [task('d')])]), MON_NOON, 'everything')
     expect(item.periodStart.toISOString()).toBe(new Date('2026-11-16T04:00:00+08:00').toISOString())
     expect(item.dueAt.toISOString()).toBe(new Date('2026-11-17T04:00:00+08:00').toISOString())
+  })
+})
+
+describe('Counted "N a week" tasks in Do next (TOD-11)', () => {
+  const FRI_NOON = new Date('2026-11-20T12:00:00+08:00') // Fri, Sat, Sun left: 3 days
+  const at = (...days: string[]) => days.map((d, i) => ({ id: `t${i}`, at: `${d}T10:00:00+08:00` }))
+  const withTicks = (ticks: { id: string; at: string }[], extra: Partial<Task> = {}): TodayData =>
+    ({ games: [game('genshin', [task('Temper', { weekly_target: 5, optional: true, ...extra })])], completions: new Map([['Temper', ticks]]), events: [] }) as unknown as TodayData
+
+  it('joins only on a day with none to spare, with where it stands', () => {
+    const tight = withTicks(at('2026-11-16', '2026-11-17')) // 2 of 5, 3 days left: needs all three
+    const items = doNextItems(tight, FRI_NOON, 'everything')
+    expect(items.map((i) => [i.task.title, i.counted])).toEqual([['Temper', { count: 2, target: 5, level: 'tight' }]])
+    expect(items[0].dueAt.toISOString()).toBe('2026-11-20T20:00:00.000Z') // lost if today passes: the daily reset
+    expect(doNextItems(withTicks(at('2026-11-16', '2026-11-17', '2026-11-18')), FRI_NOON, 'everything')).toEqual([]) // a day to spare
+  })
+
+  it('stays out once done today, once the week is met, when out of reach, when hidden, and in Essentials', () => {
+    expect(doNextItems(withTicks(at('2026-11-16', '2026-11-20')), FRI_NOON, 'everything')).toEqual([]) // ticked today
+    expect(doNextItems(withTicks(at('2026-11-16')), FRI_NOON, 'everything')).toEqual([]) // 1 of 5 with 3 days: out of reach
+    expect(doNextItems(withTicks(at('2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20')), FRI_NOON, 'everything')).toEqual([])
+    expect(doNextItems(withTicks(at('2026-11-16', '2026-11-17'), { hidden: true }), FRI_NOON, 'everything')).toEqual([])
+    expect(doNextItems(withTicks(at('2026-11-16', '2026-11-17')), FRI_NOON, 'essentials')).toEqual([])
+  })
+
+  it('on the last day, 4 of 5 means today is the last chance', () => {
+    const [item] = doNextItems(withTicks(at('2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19')), SUN_NOON, 'everything')
+    expect(item.counted).toEqual({ count: 4, target: 5, level: 'last' })
+  })
+})
+
+describe('countedPace', () => {
+  it('counts whole days left, today included, and what is needed', () => {
+    const period = { end: new Date('2026-11-23T04:00:00+08:00') }
+    expect(countedPace({ count: 2, target: 5, today: false, period }, new Date('2026-11-20T12:00:00+08:00'))).toEqual({ daysLeft: 3, needed: 3, slack: 0 })
+    expect(countedPace({ count: 3, target: 5, today: true, period }, new Date('2026-11-20T12:00:00+08:00'))).toEqual({ daysLeft: 3, needed: 2, slack: 0 })
+    expect(countedPace({ count: 1, target: 5, today: false, period }, new Date('2026-11-22T03:00:00+08:00')).slack).toBe(-2) // before Sunday's 04:00 reset it's still Saturday: 2 days left
+  })
+})
+
+describe('paceOf', () => {
+  const period = { end: new Date('2026-11-23T04:00:00+08:00') } // the week ends Monday 04:00
+  const FRI = new Date('2026-11-20T12:00:00+08:00') // 3 days left
+  const SUN = new Date('2026-11-22T12:00:00+08:00') // 1 day left
+  const p = (count: number, today = false) => ({ count, target: 5, done: count >= 5, today, period })
+  it('climbs from calm to last as the spare days run out', () => {
+    expect(paceOf(p(4), FRI)).toEqual({ level: 'calm', label: '2 days to spare', lost: 0 })
+    expect(paceOf(p(3), FRI)).toEqual({ level: 'spare', label: '1 day to spare', lost: 0 })
+    expect(paceOf(p(2), FRI)).toEqual({ level: 'tight', label: 'no days to spare', lost: 0 })
+    expect(paceOf(p(4), SUN)).toEqual({ level: 'last', label: 'last chance today', lost: 0 })
+  })
+  it('eases off once today is in, and says so when it is out of reach or met', () => {
+    expect(paceOf(p(3, true), FRI).level).toBe('spare')
+    expect(paceOf(p(2), SUN)).toEqual({ level: 'out', label: 'out of reach this week', lost: 2 }) // 2 of 5 with Sunday left: 3 needed, 1 day
+    expect(paceOf(p(5), SUN).level).toBe('done')
   })
 })

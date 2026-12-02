@@ -1,5 +1,7 @@
 // TOD-9: "Do next" on Today: one list of what's left across all games, ticked right there, ordered by what you'd lose.
 //   - every daily not done yet (not optional, not skipped, not a counted "N a week" task)
+//   - a counted "N a week" task (To Temper Thyself) only on a day it can't be missed: when it needs every
+//     day left in the week, today included (TOD-11). Any other day it waits on the game page
 //   - endgame modes not cleared that end within a day
 //   - weeklies are not in it: on the last day before the weekly reset they get their own "Week ends" bar
 //     (weekEndGroups below), so a Sunday doesn't bury the dailies under every weekly of every game
@@ -8,6 +10,7 @@
 // modes (they pay premium currency). Pure, so it is unit-tested.
 
 import { isEssentialTask } from '../data/presets'
+import { dailyPeriod } from './time'
 import { clockOf, isSkippedNow, isTaskSkipped, isVisible, taskProgress, type Task, type TodayData } from './today'
 
 /** Short game names for the narrow game column in Do next and Week ends */
@@ -28,6 +31,42 @@ export type DoNextItem = {
   dueAt: Date // the reset or end that would lose it
   kind: 'daily' | 'weekly' | 'endgame'
   essential: boolean
+  /** TOD-11: a counted "N a week" task on a day with none to spare: where it stands this week */
+  counted?: { count: number; target: number; level: PaceLevel }
+}
+
+/**
+ * TOD-11: how close a counted weekly is to slipping, for its marks (WeekMarks) and words. It climbs like an alert meter:
+ *   calm:  days to spare        spare: one day to spare, or none left but today is already in
+ *   tight: no days to spare (today included)      last: today is the last chance
+ *   out:   can't be reached this week any more   done: met
+ */
+export type PaceLevel = 'calm' | 'spare' | 'tight' | 'last' | 'out' | 'done'
+
+export function paceOf(p: { count: number; target: number; done: boolean; today: boolean; period: { end: Date | null } | null }, now: Date): { level: PaceLevel; label: string; lost: number } {
+  if (p.done) return { level: 'done', label: 'done this week', lost: 0 }
+  const { slack, daysLeft } = countedPace(p, now)
+  // How many of the week's marks can no longer be reached: drawn apart from the ones still possible
+  if (slack < 0) return { level: 'out', label: 'out of reach this week', lost: -slack }
+  if (slack === 0) {
+    if (p.today) return { level: 'spare', label: 'no days to spare', lost: 0 } // today is in: nothing to do until tomorrow
+    return daysLeft === 1 ? { level: 'last', label: 'last chance today', lost: 0 } : { level: 'tight', label: 'no days to spare', lost: 0 }
+  }
+  return { level: slack === 1 ? 'spare' : 'calm', label: `${slack} ${slack === 1 ? 'day' : 'days'} to spare`, lost: 0 }
+}
+
+const DAY_MS = 86_400_000
+
+/**
+ * TOD-11: how much room a counted "N a week" task (once a day) has left this week. Daily and weekly resets
+ * fall at the same time, so the days left are whole days, today included. slack 0 means it needs every day
+ * left; below 0 it can't be reached any more this week.
+ */
+export function countedPace(p: { count: number; target: number; today: boolean; period: { end: Date | null } | null }, now: Date) {
+  const daysLeft = p.period?.end ? Math.ceil((p.period.end.getTime() - now.getTime()) / DAY_MS) : 0
+  const needed = Math.max(0, p.target - p.count)
+  const available = daysLeft - (p.today ? 1 : 0)
+  return { daysLeft, needed, slack: available - needed }
 }
 
 export function doNextItems(data: TodayData, now: Date, view: DoNextView): DoNextItem[] {
@@ -37,7 +76,21 @@ export function doNextItems(data: TodayData, now: Date, view: DoNextView): DoNex
     const clock = clockOf(game)
     const presetId = game.preset_id ?? ''
     game.tasks.forEach((task) => {
-      if (!isVisible(task) || task.optional || isTaskSkipped(task, now) || task.weekly_target != null) return
+      // TOD-11: a counted task you chose to show (it may be an optional one) joins only on a day with none to spare
+      if (task.weekly_target != null) {
+        if (!isVisible(task) || isTaskSkipped(task, now) || task.frequency !== 'daily' || view === 'essentials') return
+        const p = taskProgress(task, data, clock, now)
+        const pace = countedPace(p, now)
+        if (!p.period?.end || p.period.start > now || p.done || p.today || pace.slack !== 0) return
+        items.push({
+          task, gameId: game.id, presetId, gameName: game.name, periodStart: p.period.start,
+          // ranked with the essentials: missing today loses the week's reward
+          dueAt: dailyPeriod(clock, now).end ?? p.period.end, kind: 'daily', essential: true,
+          counted: { count: p.count, target: p.target, level: paceOf(p, now).level },
+        })
+        return
+      }
+      if (!isVisible(task) || task.optional || isTaskSkipped(task, now)) return
       const kind = task.category === 'endgame' ? 'endgame' : task.frequency === 'daily' ? 'daily' : task.frequency === 'weekly' ? 'weekly' : null
       if (!kind || kind === 'weekly') return
       const p = taskProgress(task, data, clock, now)

@@ -130,18 +130,19 @@ export function useTodayData() {
     })
   }, [])
 
-  // Adds one completion for the task's current period (a tick, or +1 on a weekly target).
+  // Adds one completion for the task's current period (a tick, or +1 on a weekly target). `at` dates it on an
+  // earlier day (TOD-11: "Adjust" on a counted task fills in a day you forgot); otherwise it's now.
   const addCompletion = useCallback(
-    async (taskId: string, periodStart: Date) => {
+    async (taskId: string, periodStart: Date, at?: Date) => {
       const tempId = `temp-${Date.now()}`
-      patchCompletions(taskId, (list) => [...list, { id: tempId, at: new Date().toISOString() }])
+      patchCompletions(taskId, (list) => [...list, { id: tempId, at: (at ?? new Date()).toISOString() }])
       try {
         const { data: session } = await supabase.auth.getSession()
         const userId = session.session?.user.id
         if (!userId) throw new Error('Signed out. Please sign in again.')
         const { data: row, error: err } = await supabase
           .from('completions')
-          .insert({ task_id: taskId, user_id: userId, period_start: periodStart.toISOString(), amount: 1 })
+          .insert({ task_id: taskId, user_id: userId, period_start: periodStart.toISOString(), amount: 1, ...(at ? { completed_at: at.toISOString() } : {}) })
           .select('id, completed_at')
           .single()
         if (err) throw err

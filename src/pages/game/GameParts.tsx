@@ -4,6 +4,8 @@ import { overCapBy, type MeterRow, type MeterState } from '../../lib/stamina'
 import { spendButtons } from '../../data/presets'
 import { zonedTime } from '../../lib/time'
 import type { Task } from '../../lib/today'
+import type { PaceLevel } from '../../lib/doNext'
+import { WeekMarks } from '../../components/WeekMarks'
 import { Button, cx, EventsIcon, Input, MoonIcon, SkipIcon, SunIcon } from '../../components/ui'
 import { setLookChoice, type GameLookChoice, type GameMode } from '../../lib/gameMode'
 
@@ -201,46 +203,75 @@ export function EndDateEditor({ task, active, timezone, zoneLabel, now, onSave, 
   )
 }
 
-export function CountedRow({ task, progress, onAdd, onUndo, skip }: { task: Task; progress: { count: number; target: number; done: boolean; today: boolean; doneForNow: boolean }; onAdd: () => void; onUndo: () => void; skip?: SkipControl }) {
+/**
+ * A counted "N a week" task (To Temper Thyself). The circle is the one thing to press: "did it today"; it
+ * lights the next mark, and pressing it again takes today back. The week shows as marks in the game's
+ * language (WeekMarks), which are themselves the way to fix the count: pressing them opens − / + (+ fills
+ * in an earlier day you forgot, − takes back the newest). The status and the task's note share one line.
+ */
+export function CountedRow({ task, progress, pace, presetId, onToggleToday, onAdd, onUndo, skip }: {
+  task: Task
+  progress: { count: number; target: number; done: boolean; today: boolean; doneForNow: boolean }
+  pace?: { label: string; level: PaceLevel; lost: number } | null
+  presetId: string
+  onToggleToday: () => void
+  /** Fills in an earlier day this week; undefined when every earlier day is already counted */
+  onAdd?: () => void
+  onUndo: () => void
+  skip?: SkipControl
+}) {
   const skipped = skip?.skipped ?? null
+  const [adjusting, setAdjusting] = useState(false)
+  const metEarlier = progress.done && !progress.today // the week is met and today wasn't one of its days
+  const out = pace?.level === 'out'
+  // Short words only: where the week stands. What a day takes is the task's note: shown while the stepper is
+  // open, and on hover (title) the rest of the time, so the row stays two short lines
+  const status = pace && pace.level !== 'done' && !skipped
+    ? (progress.today ? 'Done today' : pace.label.charAt(0).toUpperCase() + pace.label.slice(1))
+    : null
   return (
-    <div className="gc-task group flex min-h-12 items-center gap-3 border-b border-line py-2">
-      <span className={skipped ? 'opacity-40' : undefined}><Check done={progress.doneForNow} /></span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm ${progress.doneForNow ? 'text-muted' : ''}`}>
-          <span className={skipped ? 'opacity-60' : undefined}>{task.title}</span>
-          {progress.today && !progress.done && <span className="text-xs">· done today</span>}
-          {skipped && !progress.done && <SkippedTag label={skipped} />}
+    <div className="gc-task gc-counted group flex min-h-12 w-full items-center gap-2 border-b border-line" data-out={out || undefined}>
+      <Button
+        variant="quiet"
+        aria-pressed={progress.today}
+        disabled={metEarlier}
+        onClick={onToggleToday}
+        title={metEarlier ? 'Done for this week' : progress.today ? 'Take today back' : 'Did it today'}
+        className="flex min-h-12 min-w-0 flex-1 items-center justify-start gap-3 rounded-none py-2 text-left"
+        style={{ display: 'flex', justifyContent: 'flex-start', minHeight: 48, paddingInline: 0, borderRadius: 0 }}
+      >
+        <span className={skipped ? 'opacity-40' : undefined}><Check done={progress.doneForNow} /></span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className={`gc-task-title text-sm ${progress.done || out ? 'text-muted' : skipped ? 'opacity-60' : ''}`} title={task.note ?? undefined}>{task.title}</span>
+            {skipped && !progress.done && <SkippedTag label={skipped} />}
+          </span>
+          {status && (
+            <span className="gc-pace-word mt-0.5 self-start" data-level={progress.today ? 'calm' : pace!.level}>{status}</span>
+          )}
+          {adjusting && task.note && <span className="mt-1 text-xs text-muted">{task.note}</span>}
         </span>
-        {task.note && !progress.done && <span className="text-xs text-muted">{task.note}</span>}
-        <span aria-hidden="true" className="gc-slant-bar block max-w-48 !h-1.5">
-          <i style={{ width: `${Math.min(100, (progress.count / progress.target) * 100)}%`, background: 'var(--gc, var(--color-accent))' }} />
-        </span>
+      </Button>
+      <WeekMarks
+        presetId={presetId}
+        count={progress.count}
+        target={progress.target}
+        level={pace?.level ?? 'calm'}
+        label={pace?.label ?? ''}
+        lost={pace?.lost ?? 0}
+        onActivate={() => setAdjusting(!adjusting)}
+        pressed={adjusting}
+      />
+      {/* Fixed width for the controls, so the marks line up whether or not Skip or the stepper shows */}
+      <span className="flex min-w-20 items-center justify-end gap-1">
+        {adjusting && (
+          <>
+            <Button size="sm" variant="secondary" className="gc-btn" icon onClick={onUndo} disabled={progress.count === 0} aria-label={`Remove a day from ${task.title}`}>−</Button>
+            <Button size="sm" variant="secondary" className="gc-btn" icon onClick={onAdd} disabled={!onAdd || progress.count >= progress.target} aria-label={`Count an earlier day for ${task.title}`} title="Counts the latest earlier day this week">+</Button>
+          </>
+        )}
+        <SkipButton title={task.title} done={progress.done} skip={skip} />
       </span>
-      <span className="font-display text-sm font-semibold">{progress.count}<span className="text-muted">/{progress.target}</span></span>
-      <Button
-        size="sm"
-        variant="secondary"
-        className="gc-btn"
-        icon
-        onClick={onUndo}
-        disabled={progress.count === 0}
-        aria-label={`Remove one from ${task.title}`}
-      >
-        −
-      </Button>
-      <Button
-        size="sm"
-        variant="secondary"
-        className="gc-btn"
-        icon
-        onClick={onAdd}
-        disabled={progress.done || progress.today}
-        aria-label={`Add one to ${task.title}`}
-      >
-        +
-      </Button>
-      <SkipButton title={task.title} done={progress.done} skip={skip} />
     </div>
   )
 }
