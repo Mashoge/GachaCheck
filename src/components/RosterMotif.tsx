@@ -7,13 +7,15 @@ import type { Urgency } from '../lib/urgency'
 // steps as the tags (urgency.ts), so it stays recognisably the same thing:
 //   Genshin  calm: faint stars · 3h: an orbit sweeps, stars brighten · last hour: lines break, stars go out
 //   WuWa     calm: slow ripples · 3h: a second source, closer rings, interference · last hour: rings warp, fast
-//   NTE      calm: a quiet skyline · 3h: blocks glitch with colour fringes · last hour: the skyline fractures
+//   NTE      calm: a quiet skyline · 3h: blocks glitch with colour fringes · last hour: the city loses its
+//            signal: the lights go out and the towers break up block by block, a band of it torn sideways;
+//            the tallest tower keeps its light to the end
 // `left`: the share of the last 3 hours still left (1 → 0). Motion lives in index.css and stops for
 // reduced motion and data saver.
 export function RosterMotif({ game, urgency = 'calm', left = 1 }: { game: string | null; urgency?: Urgency; left?: number }) {
   if (game === 'genshin') return <Constellation urgency={urgency} left={left} />
   if (game === 'wuwa') return <Resonance urgency={urgency} />
-  if (game === 'nte') return <Skyline urgency={urgency} />
+  if (game === 'nte') return <Skyline urgency={urgency} left={left} />
   return null
 }
 
@@ -118,36 +120,55 @@ function Resonance({ urgency }: { urgency: Urgency }) {
 // Building heights in blocks, left to right
 const TOWERS = [3, 5, 2, 7, 4, 9, 3, 6, 5, 2, 8, 4]
 
-function Skyline({ urgency }: { urgency: Urgency }) {
+// The order towers lose their signal in the last hour (the tallest, 5, keeps it to the end)
+const DARK_ORDER = [0, 11, 2, 9, 4, 7, 1, 10, 6, 8, 3]
+
+function Skyline({ urgency, left }: { urgency: Urgency; left: number }) {
+  const last = urgency === 'last'
+  // Share of the last hour gone, 0 → 1
+  const gone = last ? Math.max(0, Math.min(1, 1 - left * 3)) : 0
+  // Towers that have lost their signal so far: one more every ~5½ minutes
+  const dark = new Set(DARK_ORDER.slice(0, Math.floor(gone * DARK_ORDER.length)))
   // Which towers glitch: none when calm, every fourth at three hours, every other in the last hour
-  const glitches = (i: number) => (urgency === 'soon' ? i % 4 === 1 : urgency === 'last' ? i % 2 === 1 : false)
+  const glitches = (i: number) => (urgency === 'soon' ? i % 4 === 1 : last ? i % 2 === 1 && !dark.has(i) : false)
   const city = (fringe?: 'a' | 'b') =>
-    TOWERS.map((h, i) => (
-      <g key={i} className={glitches(i) ? 'gc-glitch' : undefined} style={{ '--i': i } as CSSProperties}>
-        {Array.from({ length: h }, (_, j) => {
-          // In the last hour the top block of a glitching tower has broken loose
-          const loose = urgency === 'last' && glitches(i) && j === h - 1
-          const lit = !fringe && (i * 7 + j * 3) % 5 === 0
-          return (
-            <rect
-              key={j}
-              x={4 + i * 8 + (loose ? 3 : 0)}
-              y={88 - (j + 1) * 7 - (loose ? 5 : 0)}
-              width="6"
-              height="6"
-              className={lit ? 'gc-pixel-on' : undefined}
-            />
-          )
-        })}
-      </g>
-    ))
+    TOWERS.map((h, i) => {
+      // A tower without signal keeps its bottom third solid; the rest is broken, dashed blocks
+      const solid = dark.has(i) ? Math.max(1, Math.ceil(h / 3)) : h
+      return (
+        <g key={i} className={glitches(i) ? 'gc-glitch' : undefined} style={{ '--i': i } as CSSProperties}>
+          {Array.from({ length: h }, (_, j) => {
+            const broken = j >= solid
+            if (broken && fringe) return null
+            // In the last hour the top block of a glitching tower has broken loose
+            const loose = last && glitches(i) && j === h - 1
+            const lit = !fringe && !dark.has(i) && (i * 7 + j * 3) % 5 === 0
+            return (
+              <rect
+                key={j}
+                x={4 + i * 8 + (loose ? 3 : 0)}
+                y={88 - (j + 1) * 7 - (loose ? 5 : 0)}
+                width="6"
+                height="6"
+                className={broken ? 'gc-pixel-lost' : lit ? 'gc-pixel-on' : undefined}
+              />
+            )
+          })}
+        </g>
+      )
+    })
   return (
     <svg viewBox="0 0 100 100" className="gc-roster-motif gc-motif-nte" aria-hidden="true">
+      <defs>
+        {/* The torn band: a strip of the city, from halfway through the last hour */}
+        <clipPath id="gc-nte-tear"><rect x="0" y="46" width="100" height="10" /></clipPath>
+      </defs>
       {/* From three hours out, colour fringes split off the city, wider in the last hour */}
       {urgency !== 'calm' && <g className="gc-fringe gc-fringe-a">{city('a')}</g>}
       {urgency !== 'calm' && <g className="gc-fringe gc-fringe-b">{city('b')}</g>}
       <g>{city()}</g>
-      <path d="M0 89 H100" strokeWidth="0.8" />
+      {gone >= 0.5 && <g className="gc-tear" clipPath="url(#gc-nte-tear)">{city()}</g>}
+      <path d="M0 89 H100" strokeWidth="0.8" strokeDasharray={last ? '7 2 3 2' : undefined} />
     </svg>
   )
 }

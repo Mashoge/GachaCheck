@@ -1490,6 +1490,12 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 .gc-roster-motif .gc-fringe-b { stroke: #ff2e6e; stroke-opacity: 0.6; translate: 1.3px 0; }
 .gc-card[data-urgency="last"] .gc-fringe-a { translate: -2.6px 0.6px; }
 .gc-card[data-urgency="last"] .gc-fringe-b { translate: 2.6px -0.6px; }
+/* NTE last hour: towers that lost their signal break into dashed, dim blocks; a band of the city tears sideways */
+.gc-roster-motif .gc-pixel-lost { stroke-dasharray: 2 2; stroke-opacity: 0.4; }
+.gc-roster-motif .gc-tear { translate: 5px 0; stroke-opacity: 0.85; }
+.gc-roster-motif .gc-tear .gc-pixel-lost { stroke-opacity: 0.25; }
+.gc-card[data-awake] .gc-tear { animation: gc-tear 1.8s steps(1) infinite; }
+@keyframes gc-tear { 0%, 100% { translate: 5px 0; } 40% { translate: -4px 0; } 46% { translate: 7px 0; } 70% { translate: 2px 0; } }
 /* NTE: the ticker (hover only) spells out the urgency, red and twice as fast in the last hour */
 .gc-card[data-game="nte"][data-urgency="last"] .gc-ticker { color: #ff5d4d; }
 .gc-card[data-game="nte"][data-awake][data-urgency="last"] .gc-ticker > span { animation-duration: 4s; }
@@ -1519,7 +1525,7 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 /* Less motion: colours change at once; no sweep, ticker, spin or drift (the global rule above makes the rest instant) */
 @media (prefers-reduced-motion: reduce) {
   .gc-sweep, .gc-lines, .gc-ripple { display: none; }
-  .gc-card .gc-ticker > span, .gc-card .gc-spin, .gc-card .gc-drift, .gc-roster-motif :is(.gc-travel, .gc-ring, .gc-glitch) { animation: none !important; }
+  .gc-card .gc-ticker > span, .gc-card .gc-spin, .gc-card .gc-drift, .gc-roster-motif :is(.gc-travel, .gc-ring, .gc-glitch, .gc-tear) { animation: none !important; }
 }
 /* Data saver (THM-7): no pictures (not even loaded) and no decorative motion; the card still takes its colours */
 :root[data-saver] :is(.gc-roster-art, .gc-sweep, .gc-lines, .gc-ripple) { display: none; }
