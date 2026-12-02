@@ -8,6 +8,7 @@ import { PHONE, useMedia } from '../../lib/useMedia'
 import { SHORT_NAMES } from '../../lib/useGames'
 import { GameIcon } from '../../components/GameIcon'
 import { Button, ExternalIcon, IconTag, ToggleGroup, buttonClass, cx } from '../../components/ui'
+import { artCredit } from '../../../supabase/functions/_shared/officialArt.ts'
 import { EventPath } from './EventPath'
 import { usePreview, type PreviewBind } from './EventPreview'
 
@@ -20,8 +21,9 @@ const shortName = (game: Game | undefined) => (game ? (SHORT_NAMES[game.preset_i
 // THM-9 (step 3): sections and cards in the Today page's voice: a count tag beside each heading, and
 // cards with the game's label, slanted tags, a big countdown, a slanted bar and a footer for the buttons.
 /**
- * EVT-11: your own picture as the backdrop of the card's top half, fading into the card, so the card
- * keeps its height (cards beside it don't stretch). A private file, through a signed link; loaded only
+ * EVT-11 / EVT-16: your own picture, or the publisher's official art, as the backdrop of the card's top half, fading into the card, so the card
+ * keeps its height (cards beside it don't stretch). Your picture is a private file behind a signed link; the
+ * art loads from the publisher's own server without telling it which page asked. Loaded only
  * when the card scrolls near; if it fails, the card simply has none. Decoration: the name is on top.
  */
 function EventPicture({ url }: { url: string }) {
@@ -29,7 +31,7 @@ function EventPicture({ url }: { url: string }) {
   if (broken) return null
   return (
     <div aria-hidden="true" className="gc-ephoto">
-      <img src={url} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
+      <img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
     </div>
   )
 }
@@ -55,6 +57,8 @@ export function EventCard({ event, game, iconUrl, pictureUrl, now, onEdit, onDon
   const left = end.getTime() - now.getTime()
   const urgent = !isDone && !upcoming && left <= SOON_MS
   // How much of the event has passed (only when its start is known)
+  // EVT-16: when the backdrop is the publisher's own art (not your picture), the card says whose it is
+  const credit = pictureUrl && pictureUrl === event.image_url ? artCredit(pictureUrl) : null
   const passed = start && !upcoming ? Math.min(100, Math.max(0, ((now.getTime() - start.getTime()) / (end.getTime() - start.getTime())) * 100)) : null
 
   return (
@@ -74,6 +78,7 @@ export function EventCard({ event, game, iconUrl, pictureUrl, now, onEdit, onDon
             event.origin === 'catalog' ? <IconTag icon="official" /> : <IconTag icon="auto" tone="rest" />
           )}
           {event.kind === 'web_event' && <IconTag icon="web" tone="rest" />}
+          {credit && <span className="gc-ecredit ml-auto">Art · {credit}</span>}
         </div>
 
         <div className="flex items-start justify-between gap-4">

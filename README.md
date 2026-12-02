@@ -48,7 +48,7 @@ Genshin's Real-Time Notes read from your own HoYoLAB account by a small helper o
 | **Counted weeklies** | "5 days a week" tasks like To Temper Thyself show the week as stars, and only ask for attention on a day you can't skip. |
 | **Game pages** | Each game in its own theme, with a Day and Night look: dailies, weeklies, monthlies, endgame cycles, events. |
 | **Story and exploration** | Where you are in each game's main story, and how much of each region you've explored. |
-| **Events** | Official event dates collected automatically, shown on a ring of what's running and a timeline. |
+| **Events** | Official event dates collected automatically, with the publisher's own event art, shown on a ring of what's running and a timeline. |
 | **Discord reminders** | Stamina about to cap, dailies left before reset, events ending, with an @mention; quiet and work hours respected. |
 | **PC helper (Windows)** | Optional. Keeps Genshin's Resin and commissions in sync, and asks "Played WuWa?" when you close the game. |
 
@@ -96,6 +96,7 @@ All screenshots use made-up data.
 | Your Discord webhook | To send reminders | A server-side secret; never sent to the browser |
 | Your Discord user ID (optional) | To @mention you, so your phone notifies you | Your settings row |
 | Your event and character pictures (optional) | To decorate cards | A private storage bucket; pictures of ended events are deleted daily |
+| Official event art | To show each event's banner | Nowhere: your browser loads it straight from the publisher's own server, without saying which page asked. Data saver turns it off |
 | Your HoYoLAB cookies (optional, PC helper) | To read Genshin's Real-Time Notes, the same way hoyolab.com does | Your own Windows user folder; sent only to HoYoLAB, never to GachaCheck |
 | Which games are running (optional, PC helper) | To ask "Played WuWa?" after you close one | Checked locally every 5 minutes; nothing is sent |
 
@@ -143,6 +144,11 @@ parts fit and how to run it: **[docs/DEVELOPING.md](docs/DEVELOPING.md)**.
 ## Disclaimer
 
 GachaCheck is an unofficial fan project and is not affiliated with, endorsed or sponsored by HoYoverse,
-Kuro Games or Hotta Studio. Genshin Impact, Wuthering Waves, Neverness to Everness, and their names,
-content and materials are trademarks and copyrights of their respective owners. GachaCheck ships no
-game art; its emblems and motifs are original.
+Kuro Games, Hotta Studio or Perfect World. Genshin Impact, Wuthering Waves, Neverness to Everness, and
+their names, content and materials are trademarks and copyrights of their respective owners.
+
+Event cards can show official event art. It is not part of this repository and GachaCheck never copies or
+stores it: each picture is a link to the publisher's own image server, loaded by your browser and credited
+on the card. Only the publishers' official announcements are used, never leaked or unreleased content. The
+app's own emblems and motifs are original. If you own any of this art and want it removed, open an issue
+and it will be taken down.

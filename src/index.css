@@ -1036,6 +1036,8 @@
 .gc-ecard[data-done] .gc-ephoto img { opacity: 0.35; filter: grayscale(1); }
 .gc-ecard[data-photo] .gc-ebody :is(.gc-ename, .gc-enum, .gc-label, .text-muted) { text-shadow: 0 1px 2px rgb(0 0 0 / 0.85), 0 0 14px rgb(0 0 0 / 0.6); }
 .gc-ecard[data-photo] .gc-ebody .gc-label { color: #e6e6e6; }
+/* EVT-16: whose art the backdrop is, small and quiet in the card's top corner */
+.gc-ecredit { font-size: 0.6875rem; letter-spacing: 0.02em; color: rgb(255 255 255 / 0.72); text-shadow: 0 1px 2px rgb(0 0 0 / 0.9); white-space: nowrap; }
 
 /* Genshin: a starry navy card, gold hairline, cream pills, a gold bar, a faint four-point star */
 .gc-ecard[data-game="genshin"] {

@@ -81,7 +81,7 @@ export function EventRing({ events, games, icons, pictures, now, onOpen }: {
               aria-label={isFront ? `Open ${e.name}` : `Turn to ${e.name}`}
               onClick={() => (isFront ? onOpen(e) : setFront((f) => f + steps))}
             >
-              {picture ? <img src={picture} alt="" className="gc-ring-pic" /> : <RosterMotif game={presetId} />}
+              {picture ? <img src={picture} alt="" className="gc-ring-pic" referrerPolicy="no-referrer" /> : <RosterMotif game={presetId} />}
               <span className="gc-ring-info">
                 <span className="flex items-center gap-1.5 text-xs text-muted">
                   <GameIcon presetId={presetId} url={icons[e.game_id]} size={14} />

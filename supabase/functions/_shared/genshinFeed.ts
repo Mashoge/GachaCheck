@@ -5,6 +5,7 @@
 // read defensively and anything unexpected is skipped instead of failing the whole import.
 
 import { zonedTime } from './time.ts'
+import { officialArtUrl } from './officialArt.ts'
 
 const DAY_MS = 86_400_000
 export const MAX_DAYS_AHEAD = 90 // longer than this is an ongoing offer, not an event
@@ -28,6 +29,7 @@ export type FeedEvent = {
   externalId: string // 'genshin:<ann_id>', so the same notice is only added once
   name: string
   endsAt: string // ISO instant
+  imageUrl: string | null // EVT-16: the notice's banner on HoYoverse's own image server, or null
 }
 
 export type StygianPeriod = {
@@ -132,7 +134,7 @@ export function pickFeedEvents(feed: unknown, now: Date, timezone: string): Feed
     }
 
     // The feed's start_time is when the notice was posted, not when the event opens, so it isn't used.
-    result.events.push({ externalId: `genshin:${id}`, name, endsAt: end.toISOString() })
+    result.events.push({ externalId: `genshin:${id}`, name, endsAt: end.toISOString(), imageUrl: officialArtUrl(n.banner) })
   }
 
   result.events.sort((a, b) => a.endsAt.localeCompare(b.endsAt))

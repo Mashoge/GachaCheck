@@ -48,6 +48,7 @@ export type Database = {
           ends_local: string | null
           game: string
           id: string
+          image_url: string | null
           kind: string
           locked_at: string | null
           name: string
@@ -71,6 +72,7 @@ export type Database = {
           ends_local?: string | null
           game: string
           id?: string
+          image_url?: string | null
           kind: string
           locked_at?: string | null
           name: string
@@ -94,6 +96,7 @@ export type Database = {
           ends_local?: string | null
           game?: string
           id?: string
+          image_url?: string | null
           kind?: string
           locked_at?: string | null
           name?: string
@@ -199,6 +202,7 @@ export type Database = {
           game_id: string
           hidden: boolean
           id: string
+          image_url: string | null
           name: string
           note: string | null
           picture_path: string | null
@@ -215,6 +219,7 @@ export type Database = {
           game_id: string
           hidden?: boolean
           id?: string
+          image_url?: string | null
           name: string
           note?: string | null
           picture_path?: string | null
@@ -231,6 +236,7 @@ export type Database = {
           game_id?: string
           hidden?: boolean
           id?: string
+          image_url?: string | null
           name?: string
           note?: string | null
           picture_path?: string | null
@@ -624,6 +630,7 @@ export type Database = {
           ends_at: string | null
           game_id: string | null
           id: string | null
+          image_url: string | null
           kind: string | null
           name: string | null
           note: string | null

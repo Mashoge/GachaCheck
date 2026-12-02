@@ -6,7 +6,7 @@ const at = (d: number, h = 12) => new Date(2026, 10, d, h)
 const now = at(19, 18)
 const event = (over: Partial<GameEvent> = {}): GameEvent => ({
   id: 'e', game_id: 'g', name: 'Night Rush', starts_at: at(12, 5).toISOString(), ends_at: at(20, 5).toISOString(), note: null, remind: true,
-  completed_at: null, source: 'catalog', origin: 'catalog', kind: 'event', official_url: null, catalog_event_id: 'c', picture_path: null, ...over,
+  completed_at: null, source: 'catalog', origin: 'catalog', kind: 'event', official_url: null, catalog_event_id: 'c', picture_path: null, image_url: null, ...over,
 })
 const asMap = (e: GameEvent) => Object.fromEntries(eventFacts(e, now).map((f) => [f.label, f.value]))
 

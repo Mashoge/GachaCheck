@@ -21,7 +21,7 @@ function endgame(id: string, overrides: Partial<Task> = {}): Task {
 function event(id: string, game_id: string, ends: Date, starts: Date | null = null): GameEvent {
   return {
     id, game_id, name: id, starts_at: starts?.toISOString() ?? null, ends_at: ends.toISOString(), note: null, remind: true,
-    completed_at: null, source: 'manual', origin: 'own', kind: 'event', official_url: null, catalog_event_id: null, picture_path: null,
+    completed_at: null, source: 'manual', origin: 'own', kind: 'event', official_url: null, catalog_event_id: null, picture_path: null, image_url: null,
   }
 }
 

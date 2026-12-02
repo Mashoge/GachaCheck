@@ -46,6 +46,7 @@ cause is in the function logs under that id.
       "content_hash": "48CF4518551DBF235796A664DFAD4816",
       "complete": true,
       "version_release": { "version": "3.8", "released_at": "2026-11-12T11:00:00+08:00" },
+      "image_url": "https://hw-media-cdn-mingchao.kurogame.com/object/.../cover.png",
       "observations": [
         {
           "observed_key": "lahai-roi blocks turnabout",
@@ -79,6 +80,10 @@ Field rules are in `supabase/functions/_shared/ingest.ts` (`checkPayload`). The 
   the moment it goes live, which is the end of the update maintenance, with an offset. It is stored once
   per game and version in `catalog_versions`, and gives every `after_update` event with no start date
   its start. A later run with a different time (a longer maintenance) replaces it.
+- **`image_url`** (optional): the article's cover picture, as a link on the publisher's own image server
+  (`sdk.hoyoverse.com`, `hw-media-cdn-mingchao.kurogame.com` or `ntevmg.perfectworld.com`; anything else is
+  rejected). Events read from the article that have no art yet get it in `catalog_events.image_url`; the app
+  loads it from that server and credits the publisher. Nothing is copied.
 - **Endgame cycles** (`kind: endgame_cycle`) need `task_preset_key` and an `occurrence_key`
   (a cycle number or label, else the cycle's start date).
 
@@ -124,7 +129,8 @@ Rules at launch:
    is sent back to review (`conflict`); otherwise the event takes the new dates (`updated`).
 4. An article that reports one event under two keys: the second is `skipped`.
 
-The reply's `versions` counts (`created`, `updated`, `unchanged`) report the `version_release` values.
+The reply's `versions` counts (`created`, `updated`, `unchanged`) report the `version_release` values,
+and `art` is how many events got a cover picture.
 
 ## Tests
 

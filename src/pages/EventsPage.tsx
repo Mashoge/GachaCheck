@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { messageOf } from '../lib/errors'
 import {
@@ -7,6 +7,7 @@ import {
 } from '../lib/events'
 import { useDataSaver } from '../lib/dataSaver'
 import { useEventPictures } from '../lib/useEventPictures'
+import { shownPictures } from '../lib/eventArt'
 import { hiddenFromEvent, hiddenMatch, toHiddenEvents, type HiddenEvent } from '../lib/hiddenEvents'
 import { formatWhen } from '../lib/time'
 import { useTodayData, type Game } from '../lib/today'
@@ -55,9 +56,10 @@ export default function EventsPage() {
   const [showHidden, setShowHidden] = useState(false)
   const [justHidden, setJustHidden] = useState<HiddenEvent | null>(null)
   const refresh = useCallback(() => reload().catch(() => {}), [reload])
-  // EVT-11: your own event pictures (not loaded with Data saver)
+  // EVT-11: your own event pictures (not loaded with Data saver); EVT-16: official art where you have none
   const saver = useDataSaver()
-  const pictures = useEventPictures(events ?? [], !saver.on)
+  const ownPictures = useEventPictures(events ?? [], !saver.on)
+  const pictures = useMemo(() => shownPictures(events ?? [], ownPictures, !saver.on), [events, ownPictures, saver.on])
   // The event being edited, as it is now in the list (a picture just added shows its new state)
   const editingEvent = form?.mode === 'edit' ? ((events ?? []).find((e) => e.id === form.event.id) ?? form.event) : null
 
@@ -153,7 +155,7 @@ export default function EventsPage() {
           key={form.mode === 'edit' ? form.event.id : 'new'}
           games={games}
           editing={editingEvent}
-          pictureUrl={editingEvent ? pictures[editingEvent.id] : undefined}
+          pictureUrl={editingEvent ? ownPictures[editingEvent.id] : undefined}
           onPicture={editingEvent ? (file) => run(() => (file ? setEventPicture(editingEvent, file) : removeEventPicture(editingEvent))) : undefined}
           defaultGameId={activeFilter !== 'all' ? activeFilter : games[0].id}
           now={now}

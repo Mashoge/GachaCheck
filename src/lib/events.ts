@@ -18,11 +18,12 @@ export type GameEvent = {
   official_url: string | null
   catalog_event_id: string | null
   picture_path: string | null // EVT-11: your own picture for it (a private file), or null
+  image_url: string | null // EVT-16: official art, loaded from the publisher's own server, or null
 }
 
 export type EventInput = Pick<GameEvent, 'game_id' | 'name' | 'starts_at' | 'ends_at' | 'note' | 'remind'>
 
-const COLUMNS = 'id, game_id, name, starts_at, ends_at, note, remind, completed_at, source, origin, kind, official_url, catalog_event_id, picture_path'
+const COLUMNS = 'id, game_id, name, starts_at, ends_at, note, remind, completed_at, source, origin, kind, official_url, catalog_event_id, picture_path, image_url'
 
 /**
  * Events that haven't ended yet, soonest end first. Ended ones simply stop being loaded.

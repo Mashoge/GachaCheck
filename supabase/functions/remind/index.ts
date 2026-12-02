@@ -60,12 +60,25 @@ async function importGenshin(db: Db, userId: string, game: FeedGame, result: Fee
       .upsert(
         result.events.map((e) => ({
           user_id: userId, game_id: game.id, name: e.name, ends_at: e.endsAt, source: 'genshin_feed', external_id: e.externalId,
+          image_url: e.imageUrl,
         })),
         { onConflict: 'user_id,external_id', ignoreDuplicates: true },
       )
       .select('id')
     if (error) throw error
     added = data.length
+
+    // EVT-16: events added before the art arrived get their banner once (only where none is set yet)
+    for (const e of result.events) {
+      if (!e.imageUrl) continue
+      const { error: artError } = await db
+        .from('events')
+        .update({ image_url: e.imageUrl })
+        .eq('user_id', userId)
+        .eq('external_id', e.externalId)
+        .is('image_url', null)
+      if (artError) throw artError
+    }
   }
 
   let stygian: string | null = null

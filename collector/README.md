@@ -79,6 +79,8 @@ Exit codes: `0` fine, `1` the source or the ingest function failed, `2` settings
 - **"After update" starts:** each patch notes article also sends `version_release`, the moment the
   update maintenance ends. The database stores it once per version and uses it as the start of every
   "after update" event. On the fixed UTC+8 clock the adapters also fill that start in directly.
+- **Cover pictures:** each patch notes article also sends `image_url`, the first picture in its body that
+  sits on the publisher's own image server. It is only a link; the app loads it from there and credits it.
 - **Missing years (NTE):** event dates carry no year; the adapter takes the year that puts the date
   nearest the post date, so December notes with January dates land in the next year.
 - **No change headers (NTE):** the pages send no ETag, so the content hash is an MD5 of the article

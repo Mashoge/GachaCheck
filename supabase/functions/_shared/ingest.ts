@@ -1,3 +1,5 @@
+import { officialArtUrl } from './officialArt.ts'
+
 // Checks a collector payload before anything reaches the database.
 // Pure logic, shared by the "ingest" Edge Function and the tests.
 //
@@ -40,6 +42,8 @@ export type IngestArticle = {
   // Optional: the version this article announces and when it goes live (the end of the update
   // maintenance). Gives "after update" events their start. Usually only on patch notes.
   version_release: { version: string; released_at: string } | null
+  // EVT-16: the article's cover picture on the publisher's own image server (officialArt.ts), or null
+  image_url: string | null
   observations: IngestObservation[]
 }
 
@@ -102,6 +106,7 @@ export function checkPayload(body: unknown): IngestCheck {
     const published_at = a.published_at == null ? null : typeof a.published_at === 'string' && INSTANT.test(a.published_at) && !Number.isNaN(Date.parse(a.published_at)) ? a.published_at : (fail(`${at}.published_at`, 'an ISO time with an offset, e.g. 2026-11-12T10:00:00+08:00'), null)
     const content_hash = a.content_hash == null ? null : typeof a.content_hash === 'string' && a.content_hash.length <= 128 ? a.content_hash : (fail(`${at}.content_hash`, 'at most 128 characters'), null)
     const complete = a.complete === true
+    const image_url = a.image_url == null ? null : officialArtUrl(a.image_url) ?? (fail(`${at}.image_url`, "must be an https link on the game publisher's own image server"), null)
 
     let version_release: IngestArticle['version_release'] = null
     if (a.version_release != null) {
@@ -175,7 +180,7 @@ export function checkPayload(body: unknown): IngestCheck {
       })
     })
 
-    articles.push({ external_id, title, url, article_kind, published_at, content_hash, complete, version_release, observations })
+    articles.push({ external_id, title, url, article_kind, published_at, content_hash, complete, version_release, image_url, observations })
   })
 
   if (total > LIMITS.observations) fail('articles', `at most ${LIMITS.observations} observations per request`)
