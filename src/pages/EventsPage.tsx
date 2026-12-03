@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { messageOf } from '../lib/errors'
 import {
@@ -16,7 +16,8 @@ import EventImport from './EventImport'
 import { useNow } from '../lib/useNow'
 import { useShared } from '../lib/useShared'
 import { Timeline } from './events/EventDisplay'
-import { EventRing } from './events/EventRing'
+import { EventGallery } from './events/EventGallery'
+import { galleryEvents } from '../lib/eventGallery'
 import { EventDetails } from './events/EventDetails'
 import { EventForm } from './events/EventForm'
 import { GameIcon } from '../components/GameIcon'
@@ -26,6 +27,7 @@ import { useMedia } from '../lib/useMedia'
 
 // EVT-14: wide enough for the details panel to sit beside the path; narrower screens get a sheet instead
 const WIDE = '(min-width: 1024px)'
+const ROOMY = '(min-width: 1280px)'
 const FILTER_KEY = 'gachacheck.events.filter'
 const shortName = (game: Game) => SHORT_NAMES[game.preset_id ?? ''] ?? game.name
 
@@ -53,6 +55,10 @@ export default function EventsPage() {
   // EVT-14: the event whose details are open (its id, so the details follow the latest copy of it)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const wide = useMedia(WIDE)
+  const roomy = useMedia(ROOMY)
+  // UX-25: the event shown big in Now running (the first to end, until you pick another)
+  const [featuredId, setFeaturedId] = useState<string | null>(null)
+  const galleryRef = useRef<HTMLDivElement>(null)
   const [showHidden, setShowHidden] = useState(false)
   const [justHidden, setJustHidden] = useState<HiddenEvent | null>(null)
   const refresh = useCallback(() => reload().catch(() => {}), [reload])
@@ -92,6 +98,18 @@ export default function EventsPage() {
   const live = (events ?? []).filter((e) => new Date(e.ends_at) > now && (activeFilter === 'all' || e.game_id === activeFilter))
   // The details close by themselves if their event ends, is hidden or is filtered out
   const selected = selectedId ? (live.find((e) => e.id === selectedId) ?? null) : null
+  const running = galleryEvents(live, now)
+  const featured = running.find((e) => e.id === featuredId) ?? running[0] ?? null
+  // A running event opens in Now running (its picture and details are there); one still to come opens its details
+  const openEvent = (e: GameEvent) => {
+    if (running.some((r) => r.id === e.id)) {
+      setSelectedId(null)
+      setFeaturedId(e.id)
+      galleryRef.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' })
+    } else {
+      setSelectedId((id) => (id === e.id && wide ? null : e.id))
+    }
+  }
 
   const hidden = hiddenRows && hiddenRows !== 'failed' ? toHiddenEvents(hiddenRows, games, showWeb, now) : []
   const shownHidden = hidden.filter((e) => activeFilter === 'all' || e.game_id === activeFilter)
@@ -234,7 +252,20 @@ export default function EventsPage() {
             </p>
           )}
 
-          <EventRing events={live} games={games} icons={icons} pictures={pictures} now={now} onOpen={(e) => setSelectedId(e.id)} />
+          <div ref={galleryRef} className="scroll-mt-6">
+            <EventGallery
+              events={running}
+              games={games}
+              pictures={pictures}
+              now={now}
+              wide={wide}
+              roomy={roomy}
+              selectedId={featured?.id ?? null}
+              onSelect={setFeaturedId}
+              onEdit={(e) => setForm({ mode: 'edit', event: e })}
+              onDone={(e, done) => void run(() => setEventDone(e, done))}
+            />
+          </div>
 
           {/* EVT-14: the path is the page. Clicking an event opens its details: beside the path on a wide
               screen, as a sheet from the bottom on a narrower one. */}
@@ -246,7 +277,7 @@ export default function EventsPage() {
               pictures={pictures}
               now={now}
               selectedId={selected?.id}
-              onOpen={(e) => setSelectedId((id) => (id === e.id && wide ? null : e.id))}
+              onOpen={openEvent}
             />
             {selected && (
               <EventDetails
