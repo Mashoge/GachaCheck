@@ -227,19 +227,3 @@ def test_the_version_goes_live_when_maintenance_ends():
         "version": "3.8", "released_at": "2026-11-12T11:00:00+08:00"}
     assert wuwa.parse_patch_notes(load("article_5571.json")).version_release == {
         "version": "3.7", "released_at": "2026-09-30T11:00:00+08:00"}
-
-
-# ---------- EVT-16: cover pictures ----------
-
-def test_patch_notes_cover_is_the_official_banner():
-    article = wuwa.parse_patch_notes(load("article_5783.json"))
-    assert article.image_url == "https://hw-media-cdn-mingchao.kurogame.com/object/1794326400000/cselekr70qwkawu0tn-1794391345509.png"
-
-
-def test_official_art_allowlist():
-    from gachacheck_collector.models import official_art
-
-    assert official_art("https://sdk.hoyoverse.com/a.png") == "https://sdk.hoyoverse.com/a.png"
-    for bad in ["http://sdk.hoyoverse.com/a.png", "https://sdk.hoyoverse.com.evil.example/a.png",
-                "https://u@sdk.hoyoverse.com/a.png", "https://sdk.hoyoverse.com:8443/a.png", "", None]:
-        assert official_art(bad) is None

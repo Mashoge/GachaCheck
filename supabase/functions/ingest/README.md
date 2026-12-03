@@ -80,10 +80,12 @@ Field rules are in `supabase/functions/_shared/ingest.ts` (`checkPayload`). The 
   the moment it goes live, which is the end of the update maintenance, with an offset. It is stored once
   per game and version in `catalog_versions`, and gives every `after_update` event with no start date
   its start. A later run with a different time (a longer maintenance) replaces it.
-- **`image_url`** (optional): the article's cover picture, as a link on the publisher's own image server
+- **`image_url`** (optional): a picture of the article's event, as a link on the publisher's own image server
   (`sdk.hoyoverse.com`, `hw-media-cdn-mingchao.kurogame.com` or `ntevmg.perfectworld.com`; anything else is
   rejected). Events read from the article that have no art yet get it in `catalog_events.image_url`; the app
-  loads it from that server and credits the publisher. Nothing is copied.
+  loads it from that server and credits the publisher. Nothing is copied. Only send it when the picture is that
+  event's own: the WuWa and NTE patch notes covers were the same for every event of a patch, so the collector
+  no longer sends them.
 - **Endgame cycles** (`kind: endgame_cycle`) need `task_preset_key` and an `occurrence_key`
   (a cycle number or label, else the cycle's start date).
 

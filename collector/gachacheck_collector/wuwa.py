@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 from bs4 import BeautifulSoup
 
-from .models import Article, Observation, cover_image
+from .models import Article, Observation
 
 SOURCE = "wuwa_official_site"
 GAME = "wuwa"
@@ -111,7 +111,6 @@ def parse_patch_notes(article_json: dict, content_hash: str | None = None) -> Ar
         article_kind="patch_notes",
         published_at=published_iso(article_json.get("startTime")),
         content_hash=content_hash,
-        image_url=cover_image(str(article_json.get("articleContent", ""))),
     )
 
     version_match = VERSION.search(title)

@@ -48,7 +48,7 @@ Genshin's Real-Time Notes read from your own HoYoLAB account by a small helper o
 | **Counted weeklies** | "5 days a week" tasks like To Temper Thyself show the week as stars, and only ask for attention on a day you can't skip. |
 | **Game pages** | Each game in its own theme, with a Day and Night look: dailies, weeklies, monthlies, endgame cycles, events. |
 | **Story and exploration** | Where you are in each game's main story, and how much of each region you've explored. |
-| **Events** | Official event dates collected automatically, with the publisher's own event art, shown as slanted slices of what's running, each in its game's colours, and a timeline. |
+| **Events** | Official event dates collected automatically, with the publisher's own event art where it has some (Genshin), shown as slanted slices of what's running in each game's colours, and a timeline. |
 | **Discord reminders** | Stamina about to cap, dailies left before reset, events ending, with an @mention; quiet and work hours respected. |
 | **PC helper (Windows)** | Optional. Keeps Genshin's Resin and commissions in sync, and asks "Played WuWa?" when you close the game. |
 

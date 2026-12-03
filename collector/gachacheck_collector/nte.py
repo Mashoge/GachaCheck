@@ -30,7 +30,7 @@ from datetime import date, datetime, timedelta, timezone
 import httpx
 from bs4 import BeautifulSoup
 
-from .models import Article, Observation, cover_image
+from .models import Article, Observation
 
 SOURCE = "nte_official_site"
 GAME = "nte"
@@ -174,7 +174,6 @@ def parse_patch_notes(html: str, url: str, external_id: str) -> Article:
     title = title_tag.get_text(" ", strip=True) if title_tag else ""
 
     article = Article(external_id=external_id, title=title or f"NTE article {external_id}", url=url, article_kind="patch_notes")
-    article.image_url = cover_image(str(body)) if body else None
 
     posted = None
     if date_tag:

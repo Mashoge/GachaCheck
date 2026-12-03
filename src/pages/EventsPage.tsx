@@ -56,8 +56,8 @@ export default function EventsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const wide = useMedia(WIDE)
   const roomy = useMedia(ROOMY)
-  // UX-25: the event shown big in Now running (the first to end, until you pick another)
-  const [featuredId, setFeaturedId] = useState<string | null>(null)
+  // UX-25: the event opened in Now running (none until you open one)
+  const [openId, setOpenId] = useState<string | null>(null)
   const galleryRef = useRef<HTMLDivElement>(null)
   const [showHidden, setShowHidden] = useState(false)
   const [justHidden, setJustHidden] = useState<HiddenEvent | null>(null)
@@ -99,12 +99,11 @@ export default function EventsPage() {
   // The details close by themselves if their event ends, is hidden or is filtered out
   const selected = selectedId ? (live.find((e) => e.id === selectedId) ?? null) : null
   const running = galleryEvents(live, now)
-  const featured = running.find((e) => e.id === featuredId) ?? running[0] ?? null
   // A running event opens in Now running (its picture and details are there); one still to come opens its details
   const openEvent = (e: GameEvent) => {
     if (running.some((r) => r.id === e.id)) {
       setSelectedId(null)
-      setFeaturedId(e.id)
+      setOpenId(e.id)
       galleryRef.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' })
     } else {
       setSelectedId((id) => (id === e.id && wide ? null : e.id))
@@ -260,8 +259,8 @@ export default function EventsPage() {
               now={now}
               wide={wide}
               roomy={roomy}
-              selectedId={featured?.id ?? null}
-              onSelect={setFeaturedId}
+              openId={openId}
+              onOpen={setOpenId}
               onEdit={(e) => setForm({ mode: 'edit', event: e })}
               onDone={(e, done) => void run(() => setEventDone(e, done))}
             />

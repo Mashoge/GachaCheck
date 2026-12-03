@@ -249,18 +249,3 @@ def test_a_failing_site_raises_instead_of_sending_half_a_run():
             pass
         else:
             raise AssertionError("expected an error when the site is down")
-
-
-# ---------- EVT-16: cover pictures ----------
-
-def test_patch_notes_cover_is_the_official_banner():
-    assert notes_15().image_url == "https://ntevmg.perfectworld.com/webops/nte/104en.jpg"
-    assert notes_14().image_url == "https://ntevmg.perfectworld.com/webops/nte/83en.jpg"
-    assert build_payload(nte.SOURCE, nte.GAME, [notes_15()])["articles"][0]["image_url"].endswith("/104en.jpg")
-
-
-def test_cover_from_anywhere_else_is_left_out():
-    html = synthetic("◆ Nothing here.").replace(
-        '<div class="articleContent">', '<div class="articleContent"><img src="https://example.com/x.jpg"/>'
-    )
-    assert nte.parse_patch_notes(html, URL_15, "999").image_url is None

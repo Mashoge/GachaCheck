@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { galleryEvents, galleryStart, serverName } from './eventGallery'
+import { galleryEvents, galleryPage, serverName } from './eventGallery'
 import type { GameEvent } from './events'
 
 const now = new Date('2026-12-04T12:00:00Z')
@@ -23,21 +23,18 @@ describe('galleryEvents', () => {
   })
 })
 
-describe('galleryStart', () => {
-  it('shows everything when it fits', () => {
-    expect(galleryStart(4, 3, 5)).toBe(0)
+describe('galleryPage', () => {
+  it('keeps the current set when nothing is open', () => {
+    expect(galleryPage(12, 5, 1)).toBe(1)
   })
-  it('keeps the row still while the selection stays inside it', () => {
-    expect(galleryStart(9, 2, 5, 0)).toBe(0)
-    expect(galleryStart(9, 4, 5, 0)).toBe(0)
+  it('shows the set holding the open event', () => {
+    expect(galleryPage(12, 5, 0, 7)).toBe(1)
+    expect(galleryPage(12, 5, 2, 0)).toBe(0)
   })
-  it('moves just enough to show the selection', () => {
-    expect(galleryStart(9, 5, 5, 0)).toBe(1)
-    expect(galleryStart(9, 8, 5, 1)).toBe(4)
-    expect(galleryStart(9, 2, 5, 4)).toBe(2)
-  })
-  it('never runs past the end', () => {
-    expect(galleryStart(9, 8, 5, 7)).toBe(4)
+  it('stays in range when events end or the filter changes', () => {
+    expect(galleryPage(4, 5, 2)).toBe(0)
+    expect(galleryPage(0, 5, 1)).toBe(0)
+    expect(galleryPage(11, 5, -1)).toBe(0)
   })
 })
 
