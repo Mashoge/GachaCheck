@@ -5,7 +5,7 @@
 
 # GachaCheck (still thinking of another name)
 
-*A calm daily companion for gacha games: what you'd lose first, live stamina, reset countdowns and Discord
+*A daily companion for Genshin Impact, Wuthering Waves, Neverness To Everness: what you'd lose first, live stamina, reset countdowns and Discord
 reminders, for Genshin Impact, Wuthering Waves and Neverness to Everness.*
 
 Built with [React](https://react.dev) + [TypeScript](https://www.typescriptlang.org) + [Supabase](https://supabase.com)
