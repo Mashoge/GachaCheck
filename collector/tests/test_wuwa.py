@@ -227,3 +227,21 @@ def test_the_version_goes_live_when_maintenance_ends():
         "version": "3.8", "released_at": "2026-11-12T11:00:00+08:00"}
     assert wuwa.parse_patch_notes(load("article_5571.json")).version_release == {
         "version": "3.7", "released_at": "2026-09-30T11:00:00+08:00"}
+
+
+# ---------- EVT-18: covers from Event Preview articles ----------
+
+def test_event_previews_are_found_by_title():
+    menu = load("ArticleMenu.json")
+    previews = wuwa.select_previews(menu, now=datetime(2026, 11, 20, tzinfo=timezone.utc))
+    assert previews[0] == ("Second Coming of Solaris: Unwritten Dreams", 5741)
+    assert all(name for name, _ in previews)
+
+
+def test_preview_cover_is_the_first_kuro_picture():
+    assert wuwa.preview_cover(load("article_5741.json")) == (
+        "https://hw-media-cdn-mingchao.kurogame.com/object/1794153600000/2zvhls3odz3hiiw8av-1794196911333.jpg"
+    )
+    assert wuwa.preview_cover({"articleContent": '<img src="https://example.com/x.jpg">'}) is None
+    assert wuwa.preview_cover({"articleContent": '<img src="http://hw-media-cdn-mingchao.kurogame.com/x.jpg">'}) is None
+    assert wuwa.preview_cover({}) is None

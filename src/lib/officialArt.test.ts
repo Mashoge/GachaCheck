@@ -82,3 +82,34 @@ describe('collector cover pictures', () => {
     if (!r.ok) expect(r.errors.join(' ')).toMatch(/image_url/)
   })
 })
+
+describe('NTE covers on Steam (EVT-17)', () => {
+  const STEAM = 'https://clan.akamai.steamstatic.com/images/46134382/3818c182de48525a8f7dd7314dbd77fe085fa154.jpg'
+
+  it("accepts NTE's own folder, Steam's hash-named files only", () => {
+    expect(officialArtUrl(STEAM)).toBe(STEAM)
+    expect(artCredit(STEAM)).toBe('Perfect World · Steam')
+    for (const bad of [
+      'https://clan.akamai.steamstatic.com/images/1234/3818c182de48525a8f7dd7314dbd77fe085fa154.jpg', // another account
+      'https://clan.akamai.steamstatic.com/images/46134382/../1234/3818c182de48525a8f7dd7314dbd77fe085fa154.jpg',
+      'https://clan.akamai.steamstatic.com/images/46134382/cover.jpg',
+      `${STEAM}?x=1`,
+      'https://shared.akamai.steamstatic.com/images/46134382/3818c182de48525a8f7dd7314dbd77fe085fa154.jpg',
+    ]) expect(officialArtUrl(bad)).toBeNull()
+  })
+
+  it('passes a named cover list through the ingest check', () => {
+    const body = {
+      source: 'nte_official_site',
+      game: 'nte',
+      articles: [{ external_id: '1', title: 'Patch notes', article_kind: 'patch_notes', observations: [] }],
+      art: [{ name: "Tycoon's Deck", image_url: STEAM }],
+    }
+    const ok = checkPayload(body)
+    expect(ok.ok && ok.payload.art).toEqual([{ name: "Tycoon's Deck", image_url: STEAM }])
+    const none = checkPayload({ ...body, art: undefined })
+    expect(none.ok && none.payload.art).toEqual([])
+    const bad = checkPayload({ ...body, art: [{ name: 'X', image_url: 'https://example.com/x.jpg' }] })
+    expect(bad.ok).toBe(false)
+  })
+})

@@ -24,6 +24,7 @@ import json
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
 import httpx
 from bs4 import BeautifulSoup
@@ -262,6 +263,63 @@ def collect(client: httpx.Client | None = None, now: datetime | None = None) -> 
             content_hash = hashlib.md5(body).hexdigest().upper()
             articles.append(parse_patch_notes(json.loads(body), content_hash))
         return articles
+    finally:
+        if own_client:
+            client.close()
+
+
+# ---------- EVT-18: covers from the Event Preview articles ----------
+# Kuro writes an "Event Preview | [Name] ... Coming Soon!" article for its featured events. Its first picture
+# is a tall poster whose top is the event's own title art. Only a link is kept (to Kuro's own image server);
+# the database gives it to the WuWa catalog event with the same name. Other events keep the WuWa motif.
+
+PREVIEW_TITLE = re.compile(r"^\s*Event Preview\s*\|\s*\[(?P<name>[^\[\]]+)\]", re.I)
+ART_HOST = "hw-media-cdn-mingchao.kurogame.com"
+
+
+def select_previews(menu: list[dict], now: datetime | None = None) -> list[tuple[str, int]]:
+    """(event name, article id) for the Event Preview articles of the last LOOKBACK_DAYS, newest first."""
+    now = now or datetime.now(timezone.utc)
+    found = []
+    for item in menu:
+        m = PREVIEW_TITLE.match(str(item.get("articleTitle", "")))
+        published = published_iso(item.get("startTime"))
+        if not m or not item.get("articleId") or not published:
+            continue
+        if timedelta(0) <= now - datetime.fromisoformat(published) <= timedelta(days=LOOKBACK_DAYS):
+            found.append((published, m.group("name").strip(), int(item["articleId"])))
+    return [(name, article_id) for _, name, article_id in sorted(found, reverse=True)]
+
+
+def preview_cover(article_json: dict) -> str | None:
+    """The first picture in a preview article, when it is on Kuro's own image server."""
+    for img in BeautifulSoup(str(article_json.get("articleContent") or ""), "html.parser").find_all("img"):
+        src = str(img.get("src") or "").strip()
+        parts = urlsplit(src)
+        if parts.scheme == "https" and parts.hostname == ART_HOST and parts.port is None and not parts.username and len(src) <= 500:
+            return src
+    return None
+
+
+def collect_art(client: httpx.Client | None = None, now: datetime | None = None) -> list[dict]:
+    """[{name, image_url}] for the ingest payload's "art" list."""
+    own_client = client is None
+    client = client or httpx.Client(timeout=30.0, headers={"User-Agent": USER_AGENT})
+    try:
+        stamp = int(time.time() * 1000)
+        menu = client.get(f"{BASE_URL}/ArticleMenu.json", params={"t": stamp})
+        menu.raise_for_status()
+        art, seen = [], set()
+        for name, article_id in select_previews(menu.json(), now):
+            if name.lower() in seen:
+                continue
+            reply = client.get(f"{BASE_URL}/article/{article_id}.json", params={"t": stamp})
+            reply.raise_for_status()
+            cover = preview_cover(reply.json())
+            if cover:
+                seen.add(name.lower())
+                art.append({"name": name, "image_url": cover})
+        return art
     finally:
         if own_client:
             client.close()

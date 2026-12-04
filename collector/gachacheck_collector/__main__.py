@@ -14,11 +14,12 @@ import json
 import os
 import sys
 
-from . import nte, wuwa
+from . import nte, nte_steam, wuwa
 from .ingest import IngestError, send
 from .models import build_payload
 
 ADAPTERS = {"wuwa": wuwa, "nte": nte}
+ART = {"wuwa": wuwa.collect_art, "nte": nte_steam.collect}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -53,6 +54,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     payload = build_payload(adapter.SOURCE, adapter.GAME, articles)
+    # Official covers matched to events by name: NTE's own Steam posts (EVT-17), WuWa's Event Preview
+    # articles (EVT-18). A problem there never stops the run: events keep their motif.
+    covers = ART.get(args.game)
+    if covers:
+        try:
+            payload["art"] = covers()
+            print(f"{len(payload['art'])} covers found: " + ", ".join(a["name"] for a in payload["art"]))
+        except Exception as err:
+            print(f"No covers this time ({err}); sending without them.", file=sys.stderr)
     if args.print_only:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
@@ -69,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(("DRY RUN, nothing saved: " if args.dry_run else "Saved: ") + json.dumps(reply.get("counts", {})))
+    if reply.get("art"):
+        print(f"    covers attached: {reply['art']}")
     if reply.get("versions"):
         print("    versions: " + json.dumps(reply["versions"]))
     for item in reply.get("items", []):

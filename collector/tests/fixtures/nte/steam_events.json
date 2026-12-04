@@ -1,0 +1,85 @@
+{
+ "success": 1,
+ "events": [
+  {
+   "event_name": "\"Tycoon's Deck\" Limited-Time Event",
+   "rtime32_start_time": 1796369820,
+   "event_type": 28,
+   "jsondata": "{\"localized_capsule_image\": [\"3818c182de48525a8f7dd7314dbd77fe085fa154.jpg\", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], \"localized_title_image\": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}",
+   "announcement_body": {
+    "clanid": "46134382",
+    "headline": "\"Tycoon's Deck\" Limited-Time Event"
+   }
+  },
+  {
+   "event_name": "\"Offline Equations\" Limited Board",
+   "rtime32_start_time": 1796193000,
+   "event_type": 28,
+   "jsondata": "{\"localized_capsule_image\": [\"f874a60015d2d52acbc957faeb9bbe462d122a94.jpg\", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], \"localized_title_image\": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}",
+   "announcement_body": {
+    "clanid": "46134382",
+    "headline": "\"Offline Equations\" Limited Board"
+   }
+  },
+  {
+   "event_name": "Server Maintenance Notice: December 2",
+   "rtime32_start_time": 1796179680,
+   "event_type": 28,
+   "jsondata": "{\"localized_capsule_image\": [\"b1fb4f47454dae975c08d14f5a43adb176e1d0a1.jpg\", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], \"localized_title_image\": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}",
+   "announcement_body": {
+    "clanid": "46134382",
+    "headline": "Server Maintenance Notice: December 2"
+   }
+  },
+  {
+   "event_name": "NTE: Elyms-Themed Items Now Available in the Steam Points Shop!",
+   "rtime32_start_time": 1795690440,
+   "event_type": 28,
+   "jsondata": "{\"localized_capsule_image\": [\"973615c40ee5d624abea6bae3791a5bed5a91751.jpg\", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], \"localized_title_image\": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}",
+   "announcement_body": {
+    "clanid": "46134382",
+    "headline": "NTE: Elyms-Themed Items Now Available in the Steam Points Shop!"
+   }
+  },
+  {
+   "event_name": "City Logistics Limited-Time Event",
+   "rtime32_start_time": 1794986880,
+   "event_type": 28,
+   "jsondata": "{\"localized_capsule_image\": [\"1111111111111111111111111111111111111111.jpg\", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], \"localized_title_image\": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}",
+   "announcement_body": {
+    "clanid": "46134382",
+    "headline": "City Logistics Limited-Time Event"
+   }
+  },
+  {
+   "event_name": "Fishing Frenzy Limited-Time Event",
+   "rtime32_start_time": 1794986000,
+   "event_type": 28,
+   "jsondata": "{\"localized_capsule_image\": [\"../../evil.jpg\", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], \"localized_title_image\": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}",
+   "announcement_body": {
+    "clanid": "46134382",
+    "headline": "Fishing Frenzy Limited-Time Event"
+   }
+  },
+  {
+   "event_name": "Someone Else's Event",
+   "rtime32_start_time": 1794986000,
+   "event_type": 28,
+   "jsondata": "{\"localized_capsule_image\": [\"2222222222222222222222222222222222222222.jpg\", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], \"localized_title_image\": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}",
+   "announcement_body": {
+    "clanid": "1234",
+    "headline": "Someone Else's Event"
+   }
+  },
+  {
+   "event_name": "Old Event",
+   "rtime32_start_time": 1780000000,
+   "event_type": 28,
+   "jsondata": "{\"localized_capsule_image\": [\"3333333333333333333333333333333333333333.jpg\", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], \"localized_title_image\": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}",
+   "announcement_body": {
+    "clanid": "46134382",
+    "headline": "Old Event"
+   }
+  }
+ ]
+}

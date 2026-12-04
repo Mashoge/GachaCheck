@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type SyntheticEvent } from 'react'
 import { Button, ChevronIcon, ExternalIcon, buttonClass, cx } from '../../components/ui'
 import { DeadlineTag } from '../../components/DeadlineTag'
 import { RosterMotif } from '../../components/RosterMotif'
@@ -131,12 +131,26 @@ export function EventGallery({ events, games, pictures, now, wide, roomy, openId
   )
 }
 
-/** A picture that falls back to the game's motif when there is none or it fails; `ready` once it has loaded. */
+/**
+ * A picture that falls back to the game's motif when there is none or it fails; `ready` once it has loaded.
+ * `tall`: a poster taller than it is wide-ish (WuWa's Event Preview posters, EVT-18), shown from its top,
+ * where the title art is, instead of whole.
+ */
 function useArt(url: string | undefined) {
   const [broken, setBroken] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState<{ url: string; tall: boolean } | null>(null)
   const ok = url && url !== broken ? url : undefined
-  return { url: ok, ready: !!ok && loaded === ok, fail: () => setBroken(url ?? null), load: () => setLoaded(url ?? null) }
+  const ready = !!ok && loaded?.url === ok
+  return {
+    url: ok,
+    ready,
+    tall: ready && !!loaded?.tall,
+    fail: () => setBroken(url ?? null),
+    load: (e: SyntheticEvent<HTMLImageElement>) => {
+      const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+      if (url) setLoaded({ url, tall: w > 0 && h > w * 0.75 })
+    },
+  }
 }
 
 function Slice({ event, game, picture, now, open, onToggle, onEdit, onDone }: {
@@ -164,7 +178,7 @@ function Slice({ event, game, picture, now, open, onToggle, onEdit, onDone }: {
     </span>
   )
   return (
-    <div className="gc-gs" data-game={presetId} data-open={open ? '' : undefined} data-done={done ? '' : undefined}>
+    <div className="gc-gs" data-game={presetId} data-open={open ? '' : undefined} data-done={done ? '' : undefined} data-tall={art.tall ? '' : undefined}>
       {/* At rest: the picture blurred, the name and countdown */}
       <span aria-hidden="true" className="gc-gs-back">
         {art.url ? <img src={art.url} alt="" referrerPolicy="no-referrer" onError={art.fail} onLoad={art.load} /> : motif}

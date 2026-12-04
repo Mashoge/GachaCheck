@@ -6,7 +6,7 @@ import { officialArtUrl } from './officialArt.ts'
 // The rule is strict on purpose: one bad record rejects the whole request, so a collector bug
 // shows up as a clear error instead of half a run being saved. Unknown fields are dropped.
 
-export const LIMITS = { articles: 50, observationsPerArticle: 200, observations: 1000 } as const
+export const LIMITS = { articles: 50, observationsPerArticle: 200, observations: 1000, art: 60 } as const
 
 const KINDS = ['event', 'web_event', 'banner', 'endgame_cycle'] as const
 const ARTICLE_KINDS = ['patch_notes', 'maintenance', 'events_notice', 'banner_notice', 'event_preview', 'endgame_notice', 'feed', 'other'] as const
@@ -47,7 +47,11 @@ export type IngestArticle = {
   observations: IngestObservation[]
 }
 
-export type IngestPayload = { source: string; game: string; articles: IngestArticle[] }
+// EVT-17: official covers found elsewhere (NTE's own Steam announcements), matched to the game's catalog
+// events by name; an event without a cover gets it. Optional.
+export type IngestArt = { name: string; image_url: string }
+
+export type IngestPayload = { source: string; game: string; articles: IngestArticle[]; art: IngestArt[] }
 
 export type IngestCheck = { ok: true; payload: IngestPayload } | { ok: false; errors: string[] }
 
@@ -184,7 +188,23 @@ export function checkPayload(body: unknown): IngestCheck {
   })
 
   if (total > LIMITS.observations) fail('articles', `at most ${LIMITS.observations} observations per request`)
-  return errors.length ? { ok: false, errors } : { ok: true, payload: { source, game, articles } }
+
+  const art: IngestArt[] = []
+  if (body.art != null) {
+    if (!Array.isArray(body.art)) fail('art', 'must be a list')
+    else if (body.art.length > LIMITS.art) fail('art', `at most ${LIMITS.art} per request`)
+    else
+      body.art.forEach((a, i) => {
+        const at = `art[${i}]`
+        if (!isObject(a)) return fail(at, 'must be an object')
+        const name = typeof a.name === 'string' ? clean(a.name) : ''
+        if (name.length < 1 || name.length > 200) return fail(`${at}.name`, 'required, 1 to 200 characters')
+        const image_url = officialArtUrl(a.image_url)
+        if (!image_url) return fail(`${at}.image_url`, 'must be official art (see officialArt.ts)')
+        art.push({ name, image_url })
+      })
+  }
+  return errors.length ? { ok: false, errors } : { ok: true, payload: { source, game, articles, art } }
 }
 
 // Compares two secrets without leaking how much of them matched

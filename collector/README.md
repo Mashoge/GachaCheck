@@ -27,6 +27,8 @@ Events the collector cannot read still go in through "Import list" in the app.
 | `gachacheck_collector/models.py` | The records that are sent (same field names as the ingest contract) |
 | `gachacheck_collector/wuwa.py` | Wuthering Waves adapter: find the Patch Notes, parse them |
 | `gachacheck_collector/nte.py` | NTE adapter: page through the news index, find the patch notes, parse them |
+| `gachacheck_collector/wuwa.py` (`collect_art`) | WuWa covers: the first picture of each Event Preview article, sent as the payload's `art` list (links only) |
+| `gachacheck_collector/nte_steam.py` | NTE event covers from NTE's own Steam announcements, sent as the payload's `art` list (links only) |
 | `gachacheck_collector/ingest.py` | Send a payload to the ingest function |
 | `gachacheck_collector/__main__.py` | The command line |
 | `tests/` | Tests that run on saved copies of the real official files, with no network |
