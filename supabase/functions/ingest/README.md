@@ -133,7 +133,8 @@ Rules at launch:
 
 **`art`** (optional, top level): `[{ "name": "Tycoon's Deck", "image_url": "https://clan.akamai.steamstatic.com/images/46134382/<hash>.jpg" }]`,
 at most 60. Official covers found outside the patch notes (NTE's own Steam announcements, one per event; WuWa's Event
-Preview articles, for featured events). Each goes to
+Preview articles, for featured events), then copies in our own ImageKit folder for events with none (EVT-19,
+`https://ik.imagekit.io/wyokynuaq4/Covers/<game>/<event-name>.jpg`). Each goes to
 the game's catalog event with the same name (`catalog_name_key`) when it has no art yet; `image_url` must pass the
 same official-art check.
 

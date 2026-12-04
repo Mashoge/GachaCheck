@@ -113,3 +113,26 @@ describe('NTE covers on Steam (EVT-17)', () => {
     expect(bad.ok).toBe(false)
   })
 })
+
+describe('our own cover copies on ImageKit (EVT-19)', () => {
+  const WUWA_COPY = 'https://ik.imagekit.io/wyokynuaq4/Covers/wuwa/lollo-campaign-groundwork.jpg'
+  const NTE_COPY = 'https://ik.imagekit.io/wyokynuaq4/Covers/nte/gold-clash.webp'
+
+  it("accepts our folder's plain event-name files, credited to the publisher", () => {
+    expect(officialArtUrl(WUWA_COPY)).toBe(WUWA_COPY)
+    expect(artCredit(WUWA_COPY)).toBe('Kuro Games')
+    expect(officialArtUrl(NTE_COPY)).toBe(NTE_COPY)
+    expect(artCredit(NTE_COPY)).toBe('Perfect World')
+    expect(artCredit('https://ik.imagekit.io/wyokynuaq4/Covers/genshin/frames-of-fierce-splendor.png')).toBe('HoYoverse')
+    for (const bad of [
+      'https://ik.imagekit.io/someoneelse/Covers/wuwa/lollo-campaign-groundwork.jpg', // another account
+      'https://ik.imagekit.io/wyokynuaq4/lollo-campaign-groundwork.jpg', // outside the folder
+      'https://ik.imagekit.io/wyokynuaq4/Covers/hsr/a.jpg', // no such game folder
+      'https://ik.imagekit.io/wyokynuaq4/Covers/wuwa/../nte/gold-clash.jpg',
+      'https://ik.imagekit.io/wyokynuaq4/Covers/wuwa/Lollo.jpg', // not a slug
+      'https://ik.imagekit.io/wyokynuaq4/Covers/wuwa/tr:w-200/lollo.jpg',
+      `${WUWA_COPY}?tr=w-200`,
+      'https://ik.imagekit.io/wyokynuaq4/Covers/wuwa/lollo.gif',
+    ]) expect(officialArtUrl(bad)).toBeNull()
+  })
+})

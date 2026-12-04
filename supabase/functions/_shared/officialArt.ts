@@ -1,4 +1,6 @@
-// EVT-16: official event art, shown straight from where the publisher put it (never copied or stored).
+// EVT-16: official event art, shown straight from where the publisher put it.
+// EVT-19: for events the publisher gave no cover, a copy of its released art kept in GachaCheck's own
+// ImageKit folder (one subfolder per game), still credited to the publisher and removed on request.
 //
 // Only these addresses are accepted, by the feed, the collector's ingest and the app, so a picture on an
 // event card always comes from the game's publisher and nothing else can be slipped in (an outside image
@@ -18,6 +20,26 @@ export const OFFICIAL_ART: Source[] = [
     credit: 'Perfect World · Steam',
     host: 'clan.akamai.steamstatic.com',
     only: /^https:\/\/clan\.akamai\.steamstatic\.com\/images\/46134382\/[0-9a-f]{40}\.(?:jpg|png)$/,
+  },
+  // Our own copies (EVT-19): only GachaCheck's ImageKit account, its Covers folder, the game's subfolder
+  // and plain event-name files, so no other ImageKit account or transformed address passes
+  {
+    game: 'wuwa',
+    credit: 'Kuro Games',
+    host: 'ik.imagekit.io',
+    only: /^https:\/\/ik\.imagekit\.io\/wyokynuaq4\/Covers\/wuwa\/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|png|webp)$/,
+  },
+  {
+    game: 'genshin',
+    credit: 'HoYoverse',
+    host: 'ik.imagekit.io',
+    only: /^https:\/\/ik\.imagekit\.io\/wyokynuaq4\/Covers\/genshin\/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|png|webp)$/,
+  },
+  {
+    game: 'nte',
+    credit: 'Perfect World',
+    host: 'ik.imagekit.io',
+    only: /^https:\/\/ik\.imagekit\.io\/wyokynuaq4\/Covers\/nte\/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|png|webp)$/,
   },
 ]
 

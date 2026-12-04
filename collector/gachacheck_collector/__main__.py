@@ -14,7 +14,7 @@ import json
 import os
 import sys
 
-from . import nte, nte_steam, wuwa
+from . import nte, nte_steam, own_covers, wuwa
 from .ingest import IngestError, send
 from .models import build_payload
 
@@ -63,6 +63,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{len(payload['art'])} covers found: " + ", ".join(a["name"] for a in payload["art"]))
         except Exception as err:
             print(f"No covers this time ({err}); sending without them.", file=sys.stderr)
+    # Then our own copies on ImageKit, for events the publisher gave no cover. Publisher covers come
+    # first, so an event never gets both.
+    try:
+        covered = {wuwa.slug(a["name"]) for a in payload.get("art", [])}
+        missing = [n for n in own_covers.event_names(payload) if wuwa.slug(n) not in covered]
+        own = own_covers.find(args.game, missing)
+        if own:
+            payload["art"] = payload.get("art", []) + own
+            print(f"{len(own)} covers from our folder: " + ", ".join(a["name"] for a in own))
+    except Exception as err:
+        print(f"Could not check our cover folder ({err}); sending without it.", file=sys.stderr)
     if args.print_only:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0

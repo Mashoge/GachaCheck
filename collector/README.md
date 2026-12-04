@@ -29,6 +29,7 @@ Events the collector cannot read still go in through "Import list" in the app.
 | `gachacheck_collector/nte.py` | NTE adapter: page through the news index, find the patch notes, parse them |
 | `gachacheck_collector/wuwa.py` (`collect_art`) | WuWa covers: the first picture of each Event Preview article, sent as the payload's `art` list (links only) |
 | `gachacheck_collector/nte_steam.py` | NTE event covers from NTE's own Steam announcements, sent as the payload's `art` list (links only) |
+| `gachacheck_collector/own_covers.py` | Covers from our own ImageKit folder, for events the publisher gave no cover (see below) |
 | `gachacheck_collector/ingest.py` | Send a payload to the ingest function |
 | `gachacheck_collector/__main__.py` | The command line |
 | `tests/` | Tests that run on saved copies of the real official files, with no network |
@@ -85,6 +86,12 @@ Exit codes: `0` fine, `1` the source or the ingest function failed, `2` settings
   nearest the post date, so December notes with January dates land in the next year.
 - **No change headers (NTE):** the pages send no ETag, so the content hash is an MD5 of the article
   text, not of the whole page, and a new footer or menu does not count as an edit.
+- **Our own covers (EVT-19):** for events the publisher posted no cover for, a copy of its released
+  art can go in GachaCheck's ImageKit, under `Covers/wuwa/` or `Covers/nte/`, named after the event in
+  lowercase with hyphens (`Lollo Campaign: Groundwork` → `lollo-campaign-groundwork.jpg`; `.png` and
+  `.webp` work too). Each run asks for every current event's file by name (no ImageKit key needed) and
+  sends the ones that exist. Publisher covers win; the card still credits the publisher. Released art
+  only, never anything unannounced, and a cover comes down if the publisher asks.
 - **Polite fetching:** WuWa needs one index request, NTE a few index pages (it stops once they are
   older than the lookback); then one request per current patch notes article per run,
   with a User-Agent that says what this is.
