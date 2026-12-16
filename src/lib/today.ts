@@ -93,6 +93,9 @@ async function loadToday(): Promise<TodayData> {
 // THM-10: Today, the game pages and Events share one copy of this data (shared.ts), so moving between
 // them shows it at once instead of "Loading…"; each page still loads a fresh copy in the background.
 const todayData = createShared(loadToday)
+
+/** Reloads Today's shared copy (after games are added elsewhere). */
+export const refreshTodayData = () => todayData.refresh()
 /** Forget the shared copy on sign-out, so the next account never sees it. */
 export const forgetTodayData = () => todayData.clear()
 

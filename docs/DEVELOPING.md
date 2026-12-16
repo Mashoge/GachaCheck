@@ -32,6 +32,21 @@ VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key>
 
 Only the publishable key belongs here. Secret keys never go into the web app.
 
+Optional: `VITE_TURNSTILE_SITE_KEY=<site key>` turns on the Cloudflare Turnstile bot check on the sign-in
+screen. Add it (also in Vercel's environment variables) when CAPTCHA protection is on in Supabase, or
+signing in fails. The site key is public; the secret key only goes into Supabase.
+
+## Guest mode
+
+"Continue as guest" uses Supabase anonymous sign-ins (Authentication → Sign In / Providers → Allow
+anonymous sign-ins). A guest is a normal user with `is_anonymous`, so row-level security works as for
+anyone. Guests can't upload pictures or make helper keys, and the reminder job never sends for them
+(`account_user_ids`). Leaving guest mode deletes the guest (`leave_guest`); the reminder job deletes
+guests unused for 7 days (`delete_idle_guests`). Guests need "Allow new users to sign up" on, so a trigger on
+`auth.users` (`only_guest_signups`) refuses every new user that isn't a guest: no email accounts can be made
+through the API. Supabase limits anonymous sign-ins per IP; CAPTCHA
+protection (Authentication → Attack Protection, Turnstile) stops scripts.
+
 | Command | Does |
 |---|---|
 | `npm run dev` | Start the app at http://localhost:5173 |

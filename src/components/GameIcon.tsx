@@ -30,6 +30,13 @@ const EMBLEM: Record<string, ReactNode> = {
     </>
   ),
 }
+/** The emblem alone (no badge), for large decorative use. Hidden from screen readers. */
+export function Emblem({ presetId, size, className }: { presetId: string; size: number; className?: string }) {
+  const emblem = EMBLEM[presetId]
+  if (!emblem) return null
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} className={className}>{emblem}</svg>
+}
+
 const RING: Record<string, string> = { genshin: 'ring-game-genshin', wuwa: 'ring-game-wuwa', nte: 'ring-game-nte' }
 const TEXT: Record<string, string> = { genshin: 'text-game-genshin', wuwa: 'text-game-wuwa', nte: 'text-game-nte' }
 

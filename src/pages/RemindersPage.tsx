@@ -9,6 +9,7 @@ import { reminderData, type GameSwitches, type Settings } from '../lib/reminderS
 import { GameIcon } from '../components/GameIcon'
 import { buttonClass, ChevronIcon, InfoIcon, Input, Loading, Notice, PageTitle, Select, SheetRow, Switch } from '../components/ui'
 import { useGameIcons } from '../lib/useGameIcons'
+import { useIsGuest } from '../lib/guest'
 
 // Work days, shown Monday first. Stored as 0 = Sunday ... 6 = Saturday, like a game's weekly reset day.
 const WORK_DAYS = [
@@ -23,6 +24,7 @@ const hhmm = (time: string | null) => (time ?? '').slice(0, 5)
 const NO_GAMES: GameSwitches[] = []
 
 export default function RemindersPage() {
+  const guest = useIsGuest()
   const now = useNow()
   // THM-10: the shared copy (reminderSettings.ts), so this page opens at once after the first visit
   const { data, error, setError, refresh: reload } = useShared(reminderData)
@@ -74,7 +76,7 @@ export default function RemindersPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <PageTitle>Reminders</PageTitle>
-        {settings && (
+        {settings && !guest && (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
             <span className="gc-tag" data-tone={stale ? 'urgent' : !lastRun ? 'rest' : undefined}>
               {stale ? 'Not checking' : lastRun ? 'Running' : 'Waiting'}
@@ -91,6 +93,14 @@ export default function RemindersPage() {
           </p>
         )}
       </div>
+
+      {/* ACC-1: the reminder job only sends for accounts, so a guest's settings here are kept but never used */}
+      {guest && (
+        <Notice size="md">
+          Discord reminders need an account. You can look around and set things up, but nothing is sent while you're a
+          guest.
+        </Notice>
+      )}
 
       {error && <Notice tone="error" size="md">{error}</Notice>}
       {!loaded && <Loading />}

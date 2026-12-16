@@ -177,6 +177,10 @@ Deno.serve(async (req) => {
       db.from('user_events').select('id, origin, user_id, game_id, name, starts_at, ends_at, note, remind, completed_at').gt('ends_at', now.toISOString()).is('completed_at', null),
     ])
     if (settingsRes.error) throw settingsRes.error
+    // ACC-1: reminders only go to accounts. Guests share the one Discord webhook's channel otherwise.
+    const { data: accountRows, error: accountsError } = await db.rpc('account_user_ids')
+    if (accountsError) throw accountsError
+    const accounts = new Set((accountRows ?? []) as string[])
     if (gamesRes.error) throw gamesRes.error
     if (completionsRes.error) throw completionsRes.error
     if (eventsRes.error) throw eventsRes.error
@@ -204,6 +208,13 @@ Deno.serve(async (req) => {
       completions.set(c.task_id, list)
     }
 
+    // ACC-1: guests unused for 7 days go, with everything they made. A failure here never stops reminders.
+    let idleGuestsDeleted: number | string = 0
+    if (!dry) {
+      const { data: removed, error: removeError } = await db.rpc('delete_idle_guests')
+      idleGuestsDeleted = removeError ? `failed: ${removeError.message}` : (removed as number)
+    }
+
     const report = []
     for (const settings of settingsRes.data as (ReminderSettings & { last_event_import_at: string | null })[]) {
       // One user's problem must not stop the others.
@@ -228,7 +239,7 @@ Deno.serve(async (req) => {
           }
         }
         const events = allEvents.filter((e) => e.user_id === settings.user_id)
-        const due = buildReminders(settings, games, completions, now, events)
+        const due = accounts.has(settings.user_id) ? buildReminders(settings, games, completions, now, events) : []
 
         if (dry) {
           // What the Genshin import would add right now (nothing is saved)
@@ -343,7 +354,7 @@ Deno.serve(async (req) => {
     }
 
     console.log(`remind ${dry ? '(dry run) ' : ''}at ${now.toISOString()}: ${JSON.stringify(dry ? report.length : report)}`)
-    return json({ dryRun: dry, now: now.toISOString(), users: report })
+    return json({ dryRun: dry, now: now.toISOString(), users: report, idleGuestsDeleted })
   } catch (err) {
     console.error('Reminder run failed:', err)
     const message = err instanceof Error ? err.message : (err as { message?: string })?.message ?? String(err)

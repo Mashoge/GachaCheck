@@ -669,6 +669,15 @@ export type Database = {
         Args: { p_key: string; p_resin: number; p_full_in: number | null; p_commissions: boolean }
         Returns: Json
       }
+      // ACC-1 guest mode
+      is_guest: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      leave_guest: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

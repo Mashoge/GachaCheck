@@ -11,12 +11,14 @@ import { GameIcon } from './GameIcon'
 import { pingThreshold } from '../lib/stamina'
 import { formatDuration } from '../lib/time'
 import { SyncHelper } from './SyncHelper'
+import { useIsGuest } from '../lib/guest'
 import { Button, ChevronIcon, EditIcon, IconTag, Input, Loading, Notice, PageTitle, Select, SheetRow, Switch, TagLegend, useConfirm, type TagIconName } from './ui'
 import { setDataSaver, useDataSaver } from '../lib/dataSaver'
 
 const NO_GAMES: GameSummary[] = []
 
 export default function GamesScreen() {
+  const guest = useIsGuest()
   // THM-10: the shared copy of your games (games.ts), so this page opens at once after the first visit
   const { data: loaded, error, setError, refresh } = useShared(gamesData)
   const games = loaded ?? NO_GAMES
@@ -283,7 +285,7 @@ export default function GamesScreen() {
           )}
 
           {/* STA-5: only for a Genshin game, the one game HoYoLAB's notes can update */}
-          {games.some((g) => g.preset_id === 'genshin') && <SyncHelper />}
+          {!guest && games.some((g) => g.preset_id === 'genshin') && <SyncHelper />}
           <DeviceSettings />
         </div>
       </div>

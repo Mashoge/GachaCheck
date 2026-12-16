@@ -23,6 +23,7 @@ import { useEvenRows } from '../lib/useEvenRows'
 import { rightNow } from '../lib/rightNow'
 import { RightNowLine } from '../components/RightNowLine'
 import { DoNext } from '../components/DoNext'
+import { GamePicker } from '../components/GamePicker'
 
 // STA-7: how long a spend from a Today card can be undone
 const UNDO_MS = 8000
@@ -137,6 +138,12 @@ export default function TodayPage() {
     ? pulseTarget([...doNextItems(data, now, 'everything').map((i) => i.dueAt), ...(headline?.comingUp.map((c) => c.at) ?? []), ...weekEnds.map((g) => g.dueAt)], now)
     : null
 
+  // ACC-1: with no games, Today asks which games you play. It stays after the first Add (each added card
+  // links to its game's page) until "Go to Today".
+  const [picking, setPicking] = useState(false)
+  if (data && data.games.length === 0 && !picking) setPicking(true)
+  const showPicker = !!data && picking
+
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-5">
@@ -146,11 +153,15 @@ export default function TodayPage() {
             {now.toLocaleDateString([], { weekday: 'long' })} · {formatClock(now)}
           </span>
         </div>
-        {headline && <RightNowLine state={headline} />}
+        {headline && !showPicker && <RightNowLine state={headline} />}
       </header>
 
       {/* UX-4: one home for each thing. Daily progress lives in Do next's header; reset times in its rows */}
-      {data && (
+      {showPicker && data && (
+        <GamePicker addedIds={new Set(data.games.map((g) => g.preset_id ?? g.id))} onDone={() => setPicking(false)} />
+      )}
+
+      {data && !showPicker && (
         <PulseContext.Provider value={pulseAt}>
         <div className={`grid items-start gap-x-6 gap-y-6 ${side ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
           {/* UX-13: the left column is what you do; the right column is what's coming (Coming up, and Week
@@ -187,7 +198,7 @@ export default function TodayPage() {
       {loading && <Loading>Loading your games…</Loading>}
       {error && <Notice tone="error" size="md">{error}</Notice>}
 
-      {today && (
+      {today && !showPicker && (
         <div className="flex flex-col gap-6">
           {/* TOD-10: Needs attention is gone: Right now, Do next and Week ends say the same, higher up */}
           <section aria-labelledby="g-h" className="flex flex-col gap-2.5">

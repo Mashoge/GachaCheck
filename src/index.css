@@ -1813,3 +1813,27 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 /* A row with a second line (the week's stars) keeps its box beside the title, like the one-line rows */
 .gc-echip:has(.gc-echip-week) { align-items: flex-start; }
 .gc-echip:has(.gc-echip-week) .gc-echip-box { margin-top: 2px; }
+
+/* ACC-1: the game cards on an empty Today ("Which games do you play?"), each in its game's colour */
+.gc-pick {
+  border-color: color-mix(in oklab, var(--pick) 35%, var(--color-line));
+  background: linear-gradient(160deg, color-mix(in oklab, var(--pick) 14%, var(--color-surface)) 0%, var(--color-surface) 62%);
+}
+.gc-pick-mark {
+  position: absolute;
+  top: -36px;
+  right: -44px;
+  color: var(--pick);
+  opacity: 0.1;
+  pointer-events: none;
+  /* fades out toward the text so it never sits behind words */
+  mask-image: linear-gradient(to left, #000 35%, transparent 80%);
+}
+.gc-pick-mark [fill^='var('] { display: none; } /* the emblem's cut-out details only suit the small badge */
+.gc-pick-add {
+  background: var(--pick);
+  color: var(--color-on-accent);
+}
+.gc-pick-add:hover:not(:disabled) { filter: brightness(1.08); }
+:root[data-saver] .gc-pick-mark { display: none; }
+@media (forced-colors: active) { .gc-pick-mark { display: none; } }

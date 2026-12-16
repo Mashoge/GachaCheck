@@ -8,6 +8,7 @@ import BulkUndoProvider from './components/bulkUndo/BulkUndoProvider'
 import { ConfirmProvider, Loading } from './components/ui'
 import { usePwaInstall } from './lib/usePwaInstall'
 import { prefetchAppData } from './lib/appData'
+import { GuestContext } from './lib/guest'
 
 // Each page's code is a separate download, so the app starts faster on a phone. Once signed in, the
 // rest (code and data) are fetched in the background while the browser is idle (THM-10), so opening a
@@ -63,7 +64,9 @@ export default function App() {
   if (!ready) return null
   if (!session) return <Login />
 
+  const guest = session.user.is_anonymous === true
   return (
+    <GuestContext value={guest}>
     <ConfirmProvider>
       <BulkUndoProvider>
         <Routes>
@@ -81,5 +84,6 @@ export default function App() {
         </Routes>
       </BulkUndoProvider>
     </ConfirmProvider>
+    </GuestContext>
   )
 }

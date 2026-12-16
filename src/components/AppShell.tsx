@@ -10,6 +10,7 @@ import { usePageLoading } from '../lib/pageLoading'
 import { forgetAppData } from '../lib/appData'
 import { LoadingCurtain } from './LoadingCurtain'
 import { AccountMenu } from './AccountMenu'
+import { leaveGuestMode, useIsGuest } from '../lib/guest'
 
 type NavItem = { to: string; label: string; icon: ReactNode }
 
@@ -24,6 +25,7 @@ export default function AppShell({ email, pwaInstall }: { email: string; pwaInst
   const { pathname } = useLocation()
   const { canInstall, install, status } = pwaInstall
   const dataSaver = useDataSaver()
+  const guest = useIsGuest()
 
   // THM-7: index.css turns decoration off under html[data-saver]
   useEffect(() => {
@@ -66,7 +68,12 @@ export default function AppShell({ email, pwaInstall }: { email: string; pwaInst
                 Install
               </Button>
             )}
-            <AccountMenu email={email} onSignOut={() => { forgetPictureLinks(); forgetAppData(); void supabase.auth.signOut() }} />
+            <AccountMenu
+              email={email}
+              guest={guest}
+              onSignOut={() => { forgetPictureLinks(); forgetAppData(); void supabase.auth.signOut() }}
+              onLeaveGuest={async () => { await leaveGuestMode(); forgetPictureLinks(); forgetAppData() }}
+            />
             <span className="sr-only" role="status" aria-live="polite">{status}</span>
           </div>
         </div>

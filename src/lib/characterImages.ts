@@ -6,6 +6,7 @@
 // 100-200 KB and Supabase's free storage lasts. The app shows them through signed links that expire,
 // reused while they last (THM-7) so the same picture is not downloaded again.
 import { supabase } from './supabase'
+import { requireAccount } from './guest'
 
 export const BUCKET = 'character-art'
 export const MAX_PER_GAME = 12 // also enforced by the database
@@ -202,6 +203,7 @@ export async function fetchCharacterImages(): Promise<Record<string, CharacterIm
 
 /** Shrink and upload one picture, then record it. A failed record removes the file again. */
 export async function addCharacterImage(gameId: string, file: File, sortOrder: number) {
+  await requireAccount('Pictures') // ACC-1: guests can't upload (Storage refuses them too)
   const problem = fileProblem(file)
   if (problem) throw new Error(problem)
   const blob = await shrinkImage(file)
@@ -247,6 +249,7 @@ export async function fetchPictureLinks(paths: string[]): Promise<Record<string,
 
 /** Shrink and upload a picture for an event of this game; returns its path (not yet saved on the event). */
 export async function uploadEventPicture(gameId: string, file: File): Promise<string> {
+  await requireAccount('Pictures') // ACC-1: guests can't upload (Storage refuses them too)
   const problem = fileProblem(file)
   if (problem) throw new Error(problem)
   const blob = await shrinkImage(file)
@@ -281,6 +284,7 @@ export async function fetchGameIcons(games: { id: string; icon_path?: string | n
  * file. A new file name each time, so no device keeps showing a cached old icon.
  */
 export async function setGameIcon(game: { id: string; icon_path?: string | null }, file: File) {
+  await requireAccount('Pictures') // ACC-1: guests can't upload (Storage refuses them too)
   const problem = fileProblem(file)
   if (problem) throw new Error(problem)
   const blob = await shrinkImage(file, ICON_SIZE)
