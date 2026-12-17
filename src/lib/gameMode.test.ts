@@ -18,6 +18,14 @@ describe('resolveGameMode', () => {
     expect(resolveGameMode('auto', at(18))).toBe('night')
     expect(resolveGameMode('auto', at(0))).toBe('night')
   })
+
+  it('is always Night on Auto while the device is in dark mode', () => {
+    expect(resolveGameMode('auto', at(12), true)).toBe('night')
+    expect(resolveGameMode('auto', at(23), true)).toBe('night')
+    expect(resolveGameMode('auto', at(12), false)).toBe('day')
+    // A fixed pick still wins over dark mode
+    expect(resolveGameMode('day', at(12), true)).toBe('day')
+  })
 })
 
 describe('readLookChoice', () => {

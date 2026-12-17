@@ -15,7 +15,7 @@ import { useGameIcons } from '../../lib/useGameIcons'
 import { useGameFonts } from '../../lib/gameFonts'
 import { useMedia } from '../../lib/useMedia'
 import { useDataSaver } from '../../lib/dataSaver'
-import { GAMES_WITH_DAY, resolveGameMode, useLookChoice } from '../../lib/gameMode'
+import { GAMES_WITH_DAY, resolveGameMode, useDeviceDark, useLookChoice } from '../../lib/gameMode'
 
 type Props = {
   game: TodayData['games'][number]
@@ -40,10 +40,11 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
   const canHover = useMedia('(hover: hover) and (pointer: fine)')
   const dataSaver = useDataSaver()
   useGameFonts(canHover && !dataSaver.on)
-  // THM-3: Day or Night (Auto follows the clock, re-checked as `now` ticks); only games with a Day look
+  // THM-3: Day or Night (Auto: Night in dark mode, else the clock, re-checked as `now` ticks); only games with a Day look
   const lookChoice = useLookChoice()
+  const deviceDark = useDeviceDark()
   const hasDay = GAMES_WITH_DAY.has(game.preset_id ?? '')
-  const mode = hasDay ? resolveGameMode(lookChoice, now) : 'night'
+  const mode = hasDay ? resolveGameMode(lookChoice, now, deviceDark) : 'night'
   const skipped = isSkippedNow(game, now)
   const clock = clockOf(game)
   const preset = game.preset_id ? findPreset(game.preset_id) : undefined
@@ -204,7 +205,7 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
               const estimated = !!preset?.meters.find((pm) => pm.key === row.preset_key)?.estimated
               return (
                 <div key={m.id} className="py-3.5 first:pt-3 last:pb-4">
-                  <MeterCard state={m} row={row} sub={shown} estimated={estimated} onSet={(v) => onSetMeter(m.id, v)} />
+                  <MeterCard game={game.preset_id} state={m} row={row} sub={shown} estimated={estimated} onSet={(v) => onSetMeter(m.id, v)} />
                 </div>
               )
             })}

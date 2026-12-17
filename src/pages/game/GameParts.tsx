@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { overCapBy, type MeterRow, type MeterState } from '../../lib/stamina'
 import { spendButtons } from '../../data/presets'
@@ -8,9 +8,10 @@ import type { PaceLevel } from '../../lib/doNext'
 import { WeekMarks } from '../../components/WeekMarks'
 import { Button, cx, EventsIcon, Input, MoonIcon, SkipIcon, SunIcon } from '../../components/ui'
 import { setLookChoice, type GameLookChoice, type GameMode } from '../../lib/gameMode'
+import { GameMeter } from '../../components/GameMeter'
 
 /**
- * THM-3: Day, Night or Auto for the game pages. Auto follows your clock; while it's on, the sun or moon
+ * THM-3: Day, Night or Auto for the game pages. Auto is Night in dark mode, else follows your clock; while it's on, the sun or moon
  * that applies right now is marked faintly. Switching cross-fades the page where the browser can
  * (not with Data saver or reduced motion).
  */
@@ -26,7 +27,7 @@ export function LookSwitch({ choice, mode }: { choice: GameLookChoice; mode: Gam
   const order: GameLookChoice[] = ['auto', 'day', 'night']
   const next = order[(order.indexOf(choice) + 1) % order.length]
   const name: Record<GameLookChoice, string> = { auto: 'Auto', day: 'Day', night: 'Night' }
-  const now = choice === 'auto' ? ` (${mode === 'day' ? 'Day' : 'Night'} now; Day from 6 AM to 6 PM on your clock)` : ''
+  const now = choice === 'auto' ? ` (${mode === 'day' ? 'Day' : 'Night'} now: Night while your device is in dark mode, otherwise Day from 6 AM to 6 PM)` : ''
   return (
     <div className="gc-look">
       <button
@@ -276,7 +277,7 @@ export function CountedRow({ task, progress, pace, presetId, onToggleToday, onAd
   )
 }
 
-export function MeterCard({ state, row, sub, estimated, onSet }: { state: MeterState; row: MeterRow & { preset_key?: string | null }; sub: string; estimated: boolean; onSet: (value: number) => void }) {
+export function MeterCard({ game, state, row, sub, estimated, onSet }: { game?: string | null; state: MeterState; row: MeterRow & { preset_key?: string | null }; sub: string; estimated: boolean; onSet: (value: number) => void }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const spends = spendButtons(row)
@@ -302,9 +303,7 @@ export function MeterCard({ state, row, sub, estimated, onSet }: { state: MeterS
         <span className={`gc-meter-num font-display text-4xl font-bold leading-none tracking-tight ${state.full ? 'text-urgent' : ''}`}>{state.value}</span>
         <span className="font-display text-base font-semibold text-muted">/{state.cap}</span>
       </span>
-      <span aria-hidden="true" className="gc-meter" style={{ '--p': `${pct}%` } as CSSProperties}>
-        <i style={state.full ? { background: 'var(--color-urgent)' } : undefined} />
-      </span>
+      <GameMeter game={game} pct={pct} urgent={state.full} />
       <span className={`text-xs ${state.full ? 'text-urgent' : 'text-muted'}`}>{sub}</span>
 
       {editing ? (

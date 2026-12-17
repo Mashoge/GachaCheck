@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChevronIcon, IconTag } from './ui'
 import { cardDeadline, type Urgency } from '../lib/urgency'
 import { DeadlineTag } from './DeadlineTag'
 import { GameIcon } from './GameIcon'
+import { GameMeter } from './GameMeter'
 import { RosterArt } from './RosterArt'
 import { RosterMotif } from './RosterMotif'
 import { cardHeadline, DAILY_RUSH_MS, meterTag, type GameCard } from '../lib/today'
@@ -163,7 +164,7 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
           </span>
           <span className="gc-cap">{cap}</span>
         </span>
-        <span aria-hidden="true" className="gc-meter mt-2.5" style={{ '--p': `${pct}%` } as CSSProperties}><i /></span>
+        <GameMeter game={card.presetId} pct={pct} className="mt-2.5" />
         <span className="gc-sub mt-2 text-xs text-muted">{sub}</span>
         {headline === 'meter' && meterActions}
 

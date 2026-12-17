@@ -76,3 +76,4 @@ export function Turnstile({ onToken, resetKey }: { onToken: (token: string | nul
   if (!TURNSTILE_SITE_KEY) return null
   return <div ref={box} className="min-h-0 empty:hidden" />
 }
+

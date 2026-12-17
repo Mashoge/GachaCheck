@@ -585,10 +585,6 @@
 
 /* Stamina: pale-gold numbers and a tick-segmented bar */
 .gc-theme[data-game="wuwa"] .gc-panel .gc-meter-num:not(.text-urgent) { color: #fff79e; text-shadow: 0 0 20px rgb(255 247 158 / 0.18); }
-.gc-theme[data-game="wuwa"] .gc-panel .gc-meter, .gc-theme[data-game="wuwa"] .gc-panel .gc-meter > i {
-  border-radius: 0;
-  -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px); mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
-}
 .gc-theme[data-game="wuwa"] .gc-panel .gc-meter { background: #4b5661; }
 .gc-theme[data-game="wuwa"] .gc-panel .gc-meter > i:not([style*="urgent"]) { background: #fcfa96; }
 
@@ -732,7 +728,6 @@
 
 /* Stamina: white italic numbers, a blue slanted bar */
 .gc-theme[data-game="nte"] .gc-panel .gc-meter-num:not(.text-urgent) { color: #fff; }
-.gc-theme[data-game="nte"] .gc-panel .gc-meter, .gc-theme[data-game="nte"] .gc-panel .gc-meter > i { border-radius: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 .gc-theme[data-game="nte"] .gc-panel .gc-meter { background: #343434; }
 .gc-theme[data-game="nte"] .gc-panel .gc-meter > i:not([style*="urgent"]) { background: var(--nt-blue); }
 
@@ -1521,10 +1516,6 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 .gc-card[data-game="wuwa"][data-awake] :is(.gc-reset, .gc-label, .gc-sub, .gc-endsub, .gc-cap) { color: #c9d1d7; }
 .gc-card[data-game="wuwa"][data-awake] .gc-tag:not([data-tone]) { background: #fdfdbd; color: #111; }
 .gc-card[data-game="wuwa"][data-awake] .gc-num { color: #fff79e; text-shadow: 0 0 24px #fff79e40; }
-.gc-card[data-game="wuwa"][data-awake] .gc-meter, .gc-card[data-game="wuwa"][data-awake] .gc-meter > i {
-  border-radius: 0;
-  -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px); mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
-}
 .gc-card[data-game="wuwa"][data-awake] .gc-meter { background: #4b5661; }
 .gc-card[data-game="wuwa"][data-awake] .gc-meter > i { background: #fcfa96; }
 .gc-card[data-game="wuwa"][data-awake] .gc-rule { background: #ffffff26; }
@@ -1837,3 +1828,60 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 .gc-pick-add:hover:not(:disabled) { filter: brightness(1.08); }
 :root[data-saver] .gc-pick-mark { display: none; }
 @media (forced-colors: active) { .gc-pick-mark { display: none; } }
+
+/* THM-4: each game's meter in its own shape (GameMeter). Colours still come from the card or page */
+.gc-meter[data-shape] { border-radius: 0; }
+.gc-meter[data-shape] > i { border-radius: 0; }
+/* Genshin: a thin thread with a diamond at each quarter, lit once passed */
+.gc-meter[data-shape="thread"] { height: 3px; margin-block: 7px; --gm-stop: var(--color-surface); }
+.gc-meter[data-shape="thread"] > i { box-shadow: 0 0 8px color-mix(in oklab, var(--gc, var(--color-accent)) 45%, transparent); }
+.gc-meter[data-shape="thread"] > b {
+  position: absolute; top: 50%; width: 7px; height: 7px; translate: -50% -50%; rotate: 45deg;
+  border: 1.5px solid color-mix(in oklab, var(--gc, var(--color-accent)) 40%, transparent); background: var(--gm-stop);
+  transition: background 0.35s, border-color 0.35s;
+}
+.gc-meter[data-shape="thread"] > b[data-on] { border-color: var(--gc, var(--color-accent)); background: var(--gc, var(--color-accent)); }
+.gc-meter[data-shape="thread"] > b:last-of-type { translate: -100% -50%; } /* keeps the last diamond inside the card */
+.gc-theme[data-game="genshin"] .gc-panel .gc-meter[data-shape="thread"] { --gm-stop: #182042; }
+.gc-theme[data-game="genshin"][data-mode="day"] .gc-panel .gc-meter[data-shape="thread"] { --gm-stop: #efe9dd; }
+.gc-card[data-game="genshin"][data-awake] .gc-meter[data-shape="thread"] > b[data-on] { border-color: #e8cf8f; background: #e8cf8f; }
+/* WuWa: slanted cells, like a frequency gauge */
+.gc-meter[data-shape="cells"], .gc-meter[data-shape="cells"] > i {
+  height: 10px;
+  -webkit-mask: repeating-linear-gradient(105deg, #000 0 9px, transparent 9px 12px); mask: repeating-linear-gradient(105deg, #000 0 9px, transparent 9px 12px);
+}
+/* NTE: two rows of pixel blocks; a block lights only when it's full (the fill snaps to whole blocks) */
+.gc-meter[data-shape="pixels"], .gc-meter[data-shape="pixels"] > i {
+  height: 12px;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px), repeating-linear-gradient(180deg, #000 0 5px, transparent 5px 7px);
+  -webkit-mask-composite: source-in;
+  mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px), repeating-linear-gradient(180deg, #000 0 5px, transparent 5px 7px);
+  mask-composite: intersect;
+}
+.gc-meter[data-shape="pixels"] > i { width: var(--p); width: round(down, var(--p), 7px); }
+/* At rest NTE's blocks stay calm (a softer pink); pointing at the card brings the full pink back */
+.gc-card[data-game="nte"]:not([data-awake]) .gc-meter[data-shape="pixels"] > i { background: color-mix(in oklab, var(--gc) 60%, var(--color-surface)); }
+.gc-card[data-game="nte"] .gc-meter[data-shape="pixels"] { background: #262628; }
+
+/* THM-5: the tick moment (lib/tickMoment.ts). The pop is on the box; the flourish floats over the page */
+[data-tickpop="genshin"] { animation: gc-tick-pop 0.2s cubic-bezier(0.2, 0.9, 0.1, 1); }
+[data-tickpop="wuwa"] { animation: gc-tick-glow 0.22s ease-out; }
+[data-tickpop="nte"] { animation: gc-tick-snap 0.2s steps(4); }
+@keyframes gc-tick-pop { 0% { scale: 0.7; } 55% { scale: 1.12; } 100% { scale: 1; } }
+@keyframes gc-tick-glow { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--gc, #fcfa96) 80%, transparent); } 100% { box-shadow: 0 0 12px 2px transparent; } }
+@keyframes gc-tick-snap { 0% { scale: 0.6; } 50% { scale: 1.2; } 100% { scale: 1; } }
+.gc-tickfx { position: fixed; z-index: 90; width: 0; height: 0; pointer-events: none; }
+.gc-tickfx > span { position: absolute; left: 0; top: 0; opacity: 0; }
+.gc-tickfx-star {
+  width: 10px; height: 10px; margin: -5px; background: #ffe7a8;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation: gc-tick-fly 0.3s ease-out forwards;
+}
+.gc-tickfx-ring { translate: -50% -50%; border: 1.5px solid var(--c); border-radius: 99px; animation: gc-tick-ring 0.32s ease-out forwards; }
+.gc-tickfx-late { animation-delay: 0.06s; }
+.gc-tickfx-slash { width: 32px; height: 4px; margin: -2px -16px; background: #ff3d88; rotate: -35deg; animation: gc-tick-slash 0.2s steps(3) forwards; }
+.gc-tickfx-px { width: 5px; height: 5px; margin: -2.5px; background: var(--c); animation: gc-tick-fly 0.28s steps(4) forwards; }
+@keyframes gc-tick-fly { 0% { opacity: 1; translate: 0 0; scale: 0.4; } 100% { opacity: 0; translate: var(--x) var(--y); scale: 1; } }
+@keyframes gc-tick-ring { 0% { opacity: 0.9; scale: 1; } 100% { opacity: 0; scale: 2.3; } }
+@keyframes gc-tick-slash { 0% { opacity: 1; scale: 0 1; } 60% { opacity: 1; scale: 1 1; } 100% { opacity: 0; scale: 1.1 1; } }
+@media (prefers-reduced-motion: reduce) { [data-tickpop] { animation: none; } .gc-tickfx { display: none; } }

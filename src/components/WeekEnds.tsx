@@ -77,6 +77,7 @@ export function WeekEnds({ data, now, icons, onTick, onUntick }: {
                           aria-pressed={!!t}
                           disabled={!!t}
                           onClick={() => void tick(item, index)}
+                  data-game={item.presetId}
                           className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
                         >
                           <Check done={!!t} />

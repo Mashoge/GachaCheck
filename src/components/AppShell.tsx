@@ -10,6 +10,7 @@ import { usePageLoading } from '../lib/pageLoading'
 import { forgetAppData } from '../lib/appData'
 import { LoadingCurtain } from './LoadingCurtain'
 import { AccountMenu } from './AccountMenu'
+import { watchTicks } from '../lib/tickMoment'
 import { leaveGuestMode, useIsGuest } from '../lib/guest'
 
 type NavItem = { to: string; label: string; icon: ReactNode }
@@ -28,6 +29,8 @@ export default function AppShell({ email, pwaInstall }: { email: string; pwaInst
   const guest = useIsGuest()
 
   // THM-7: index.css turns decoration off under html[data-saver]
+  // THM-5: the small tick moment in each game's style, for every tick list in the app
+  useEffect(() => watchTicks(), [])
   useEffect(() => {
     document.documentElement.toggleAttribute('data-saver', dataSaver.on)
   }, [dataSaver.on])
