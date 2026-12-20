@@ -44,6 +44,7 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
   let num: number
   let cap: string
   let pct: number
+  let steps: number | undefined // dailies: one stop per daily (Genshin's thread)
   let sub: string
   if (headline === 'meter' && m) {
     const t = meterTag(card, now)
@@ -65,6 +66,7 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
     num = rush ? left : card.dailyDone
     cap = rush ? `left of ${card.dailyTotal}` : `/${card.dailyTotal}`
     pct = card.dailyTotal ? (card.dailyDone / card.dailyTotal) * 100 : 0
+    steps = card.dailyTotal
     sub = `${card.dailyDone} of ${card.dailyTotal} done · reset at ${formatClock(card.resetAt)}`
   }
   const meterRow = headline === 'dailies' && m
@@ -164,7 +166,7 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
           </span>
           <span className="gc-cap">{cap}</span>
         </span>
-        <GameMeter game={card.presetId} pct={pct} className="mt-2.5" />
+        <GameMeter game={card.presetId} pct={pct} steps={steps} className="mt-2.5" />
         <span className="gc-sub mt-2 text-xs text-muted">{sub}</span>
         {headline === 'meter' && meterActions}
 
