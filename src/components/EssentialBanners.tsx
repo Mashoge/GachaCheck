@@ -98,12 +98,16 @@ export function EssentialBanners({ groups, now, icons, more, onMore, onTick, onU
               <GameIcon presetId={g.presetId} url={icons[g.gameId]} size={22} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <h3 className="gc-ecol-title truncate font-semibold leading-tight">{SHORT[g.presetId] ?? g.gameName}</h3>
-                {!done && (urgency === 'calm'
-                  ? <span className="text-xs text-muted">Resets in {formatDuration(g.dueAt.getTime() - now.getTime())}</span>
-                  : <span className="mt-1"><DeadlineTag at={g.dueAt} now={now} prefix="Reset in" /></span>)}
+                {!done && urgency === 'calm' && (
+                  <span className="text-xs text-muted">Resets in {formatDuration(g.dueAt.getTime() - now.getTime())}</span>
+                )}
               </div>
               {!done && <span className="gc-ecol-count shrink-0 tabular-nums">{g.chips.length - g.left}<span>/{g.chips.length}</span></span>}
             </div>
+            {/* Near the reset the tag gets its own line under the name, so it never runs into the count */}
+            {!done && urgency !== 'calm' && (
+              <div className="pl-12 pr-4 pt-1.5"><DeadlineTag at={g.dueAt} now={now} prefix="Reset in" /></div>
+            )}
             {done ? (
               // The game's "Done!": a check, and Undo while the last tick can still be taken back
               <div className="gc-ecol-done flex flex-1 flex-col items-center justify-center gap-2 px-4 pb-5 text-center">
