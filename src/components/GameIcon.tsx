@@ -1,14 +1,13 @@
 import { useState, type ReactNode } from 'react'
-import { useDataSaver } from '../lib/dataSaver'
 import { iconCandidates } from '../lib/gameIcons'
 import { cx } from './ui/cx'
 
 // LTR-8 / ICN-1: a game's icon. Your own upload when you set one (private, signed link), else the game's
 // official app icon (re-hosted and credited, lib/gameIcons), else our own emblem in the game's colour
 // (THM-13), drawn from each game's themes: Genshin's four-point star; WuWa's sound and resonance as
-// frequency needles; NTE's folklore as a ghost drifting off in its diagonal slash. The emblem shows with
-// Data saver on, for custom games, and whenever a picture can't load. Decoration next to the game's
-// name, so it is hidden from screen readers.
+// frequency needles; NTE's folklore as a ghost drifting off in its diagonal slash. The emblem shows for
+// custom games and whenever a picture can't load. Game icons stay on with Data saver (they're tiny).
+// Decoration next to the game's name, so it is hidden from screen readers.
 const CUT = 'var(--color-raised)' // details cut out of a filled emblem show the badge's background
 const EMBLEM: Record<string, ReactNode> = {
   genshin: (
@@ -50,10 +49,9 @@ export function GameIcon({ presetId, url, size = 20, className }: {
   className?: string
 }) {
   const [broken, setBroken] = useState<string[]>([])
-  const dataSaver = useDataSaver().on
   const key = presetId ?? ''
   const shape = cx('inline-grid shrink-0 place-items-center overflow-hidden rounded-full ring-1', RING[key] ?? 'ring-muted', className)
-  const src = iconCandidates(presetId, url, dataSaver).find((u) => !broken.includes(u))
+  const src = iconCandidates(presetId, url).find((u) => !broken.includes(u))
   if (src) {
     return (
       <img

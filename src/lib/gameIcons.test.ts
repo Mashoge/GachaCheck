@@ -18,22 +18,17 @@ describe('defaultIconUrl', () => {
 
 describe('iconCandidates', () => {
   it('tries your upload first, then the default icon', () => {
-    expect(iconCandidates('wuwa', 'https://signed/mine.png', false)).toEqual([
+    expect(iconCandidates('wuwa', 'https://signed/mine.png')).toEqual([
       'https://signed/mine.png',
       defaultIconUrl('wuwa'),
     ])
   })
 
   it('uses the default icon when you have no upload', () => {
-    expect(iconCandidates('nte', null, false)).toEqual([defaultIconUrl('nte')])
-  })
-
-  it('skips the default icon with Data saver on, but keeps your upload', () => {
-    expect(iconCandidates('genshin', null, true)).toEqual([])
-    expect(iconCandidates('genshin', 'https://signed/mine.png', true)).toEqual(['https://signed/mine.png'])
+    expect(iconCandidates('nte', null)).toEqual([defaultIconUrl('nte')])
   })
 
   it('has nothing to try for a custom game without an upload', () => {
-    expect(iconCandidates(null, null, false)).toEqual([])
+    expect(iconCandidates(null, null)).toEqual([])
   })
 })
