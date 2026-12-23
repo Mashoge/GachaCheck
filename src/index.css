@@ -1899,7 +1899,7 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 /* Genshin */
 .gc-rc-gi { position: relative; display: inline-flex; align-self: flex-start; gap: 14px; align-items: center; padding: 4px; }
 .gc-rc-gi::before { content: ""; position: absolute; left: 8px; right: 8px; top: 50%; height: 1px; background: linear-gradient(90deg, #d8b26a55, #d8b26a, #d8b26a55); transform-origin: left; }
-.gc-rc-gi > i { position: relative; width: 16px; height: 16px; rotate: 45deg; border: 1.5px solid #d8b26a; background: var(--color-surface); }
+.gc-rc-gi > i { position: relative; width: 16px; height: 16px; rotate: 45deg; border: 1.5px solid #d8b26a; background: var(--rc-hollow, var(--color-surface)); }
 .gc-rc-gi > i[data-v="full"] { background: #d8b26a; box-shadow: 0 0 10px #d8b26a88; }
 .gc-rc-gi > i[data-v="some"]::after { content: ""; position: absolute; inset: 3px; background: #d8b26a; }
 .gc-rc-gi > i[data-v="none"] { border-color: #4a4336; }
@@ -1945,3 +1945,15 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 @media (prefers-reduced-motion: reduce) {
   [data-play] :is(.gc-rc-bar, .gc-rc-gi > i, .gc-rc-needle, .gc-rc-nt b, .gc-rc-dots > i, .gc-rc-in, .gc-rc-stamp), [data-play] .gc-rc-gi::before { animation: none !important; }
 }
+
+/* G2-4: History on a game's page (components/GameHistory.tsx), in the page's Day look too */
+.gc-hist-month { position: absolute; right: 20px; top: 40px; font: italic 800 110px/1 var(--font-display); letter-spacing: -0.04em; color: color-mix(in srgb, currentColor 4%, transparent); pointer-events: none; }
+.gc-hist-run { border-color: color-mix(in srgb, var(--g) 40%, transparent); background: color-mix(in srgb, var(--g) 7%, transparent); }
+.gc-hist-run .gc-hist-num { color: var(--g); }
+.gc-hist-num { font: 700 44px/0.95 var(--font-display); letter-spacing: -0.04em; }
+.gc-theme[data-game="genshin"][data-mode="day"] .gc-panel { --rc-hollow: #f3eee3; }
+.gc-theme[data-game="genshin"][data-mode="day"] .gc-rc-gi > i[data-v="none"] { border-color: #cdbd98; }
+.gc-theme[data-game="genshin"][data-mode="day"] .gc-hist-run .gc-hist-num { color: #a87d2e; }
+.gc-theme[data-game="nte"][data-mode="day"] .gc-rc-nt b { background: #ece4e8; }
+.gc-theme[data-game="nte"][data-mode="day"] .gc-rc-nt b[data-on] { background: #f65b9e; box-shadow: none; }
+.gc-theme[data-game="wuwa"][data-mode="day"] .gc-hist-run .gc-hist-num { color: #1f9590; }

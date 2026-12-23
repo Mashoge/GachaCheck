@@ -14,6 +14,7 @@ type RecapTask = {
   archived: boolean
   weekly_target: number | null
   created_at?: string | null
+  title?: string
 }
 type RecapGame = {
   id: string
@@ -284,4 +285,84 @@ export function weekRange(start: Date, end: Date, tz: string): string {
   const m = (d: Date) => new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: tz }).format(d)
   const day = (d: Date) => new Intl.DateTimeFormat('en-US', { day: 'numeric', timeZone: tz }).format(d)
   return m(start) === m(lastDay) ? `${md(start)} – ${day(lastDay)}` : `${md(start)} – ${md(lastDay)}`
+}
+
+// ---------- History on a game's page (G2-4) ----------
+
+export type HistoryWeek = { start: Date; days: DayMark[]; dayStarts: Date[] } // days still to come are null
+export type GameHistory = {
+  weeks: HistoryWeek[] // oldest first; the last one is this week
+  run: number // full days in a row up to now (today counts once it's all done)
+  best: { length: number; from: Date; to: Date } | null // the longest run in these weeks
+  fullDays: number // finished days with every daily done
+  countedDays: number // finished days that had dailies
+  weeklyDone: number // finished weeks only
+  weeklyTotal: number
+  leftMost: string | null // the weekly left undone most often (at least twice), by title
+}
+
+/** The last `count` weeks of one game (this week included), and the numbers beside them. */
+export function buildGameHistory(game: RecapGame, completions: Completions, now: Date, count = 8): GameHistory {
+  const clock = clockOf(game)
+  const thisWeek = weeklyPeriod(clock, now)
+  const today = dailyPeriod(clock, now)
+  const starts = Array.from({ length: count }, (_, i) => (i === count - 1 ? thisWeek : pastWeek(clock, now, count - 2 - i)).start)
+
+  const weeks: HistoryWeek[] = starts.map((start) => {
+    const periods = daysOf(clock, start)
+    return {
+      start,
+      dayStarts: periods.map((p) => p.start),
+      days: periods.map((p) => (p.start > now ? null : dayMark(game, completions, p))),
+    }
+  })
+
+  // Finished days in order, for the best run and the totals (today joins once it's all done)
+  const finished: { start: Date; mark: DayMark }[] = []
+  for (const w of weeks) {
+    w.days.forEach((mark, i) => {
+      const start = w.dayStarts[i]
+      if (start < today.start || (start.getTime() === today.start.getTime() && isFull(mark))) finished.push({ start, mark })
+    })
+  }
+  let best: GameHistory['best'] = null
+  let streak = 0
+  let from: Date | null = null
+  for (const d of finished) {
+    if (isFull(d.mark)) {
+      if (streak === 0) from = d.start
+      streak++
+      if (!best || streak > best.length) best = { length: streak, from: from!, to: d.start }
+    } else if (d.mark) {
+      streak = 0
+    } // a day with no dailies yet neither breaks nor extends a run
+  }
+  const run = isFull(dayMark(game, completions, today)) ? runBefore(game, completions, today.end!) : runBefore(game, completions, today.start)
+
+  // Weeklies over the finished weeks
+  let weeklyDone = 0
+  let weeklyTotal = 0
+  const missed = new Map<string, number>()
+  for (const w of weeks.slice(0, -1)) {
+    const period = { start: w.start, end: new Date(daysOf(clock, w.start)[6].end!) }
+    for (const t of game.tasks.filter((x) => isCountedWeekly(x) && countsIn(x, completions, period))) {
+      weeklyTotal++
+      if (doneIn(completions, t.id, period)) weeklyDone++
+      else missed.set(t.id, (missed.get(t.id) ?? 0) + 1)
+    }
+  }
+  const worst = [...missed.entries()].sort((a, b) => b[1] - a[1])[0]
+  const leftMost = worst && worst[1] >= 2 ? game.tasks.find((t) => t.id === worst[0])?.title ?? null : null
+
+  const counted = finished.filter((d) => d.mark)
+  return {
+    weeks,
+    run,
+    best,
+    fullDays: counted.filter((d) => isFull(d.mark)).length,
+    countedDays: counted.length,
+    weeklyDone,
+    weeklyTotal,
+    leftMost,
+  }
 }

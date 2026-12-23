@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { GameIcon, Emblem } from './GameIcon'
+import { Marks, Stamp } from './RecapMarks'
+import { COLOR, DAY_SLOT, GHOST, dayLabel, k } from '../lib/recapStyle'
 import { Button } from './ui'
 import { clockOf, type TodayData } from '../lib/today'
-import { buildWeekRecap, isFull, recapVisible, recapWeekKey, weekRange, type DayMark, type GameWeek, type WeekRecap as Recap } from '../lib/weekRecap'
+import { weeklyPeriod } from '../lib/time'
+import { buildWeekRecap, recapVisible, recapWeekKey, weekRange, type WeekRecap as Recap } from '../lib/weekRecap'
 import { useDataSaver } from '../lib/dataSaver'
 
-// G2-4: "Last week" on Today. Shows from the weekly reset for three days, until you hide it for that week.
+// G2-4: "Last week" on Today. Shows from the weekly reset for three days. Hiding it leaves a slim line
+// that says so, with Show to bring it back; the next week's recap shows as usual.
 // Each game draws its week in its own shape (index.css, .gc-rc-*). The opening moment (bars grow, the
 // number counts up, each game's marks light up, any Perfect week stamp lands) plays once per week, never
 // with reduced motion or Data saver. Add ?recap to the address to see it on any day.
 
-const COLOR: Record<string, string> = { genshin: '#d8b26a', wuwa: '#43c5c0', nte: '#f65b9e' }
-const GHOST: Record<string, string> = { genshin: 'COMMISSIONS', wuwa: 'RESONANCE', nte: 'DAILY' }
 const HIDDEN_KEY = 'gachacheck.recap.hidden'
 const PLAYED_KEY = 'gachacheck.recap.played'
 
@@ -21,92 +23,8 @@ const read = (key: string) => {
 const write = (key: string, value: string) => {
   try { localStorage.setItem(key, value) } catch { /* not remembered on this device */ }
 }
-
-type Level = 'full' | 'some' | 'none' | 'off'
-const levelOf = (m: DayMark): Level => (!m ? 'off' : isFull(m) ? 'full' : m.done > 0 ? 'some' : 'none')
-const k = (i: number) => ({ '--k': i }) as CSSProperties
-
-function dayLabel(m: DayMark, day: string) {
-  if (!m) return `${day} no dailies yet`
-  return isFull(m) ? `${day} all done` : m.done === 0 ? `${day} none done` : `${day} ${m.done} of ${m.total}`
-}
-
-// WuWa: a week as a soundwave. One needle per day (the shape of our WuWa emblem), height = share done;
-// a missed day is a quiet dot on the line. A faint echo sits behind each needle.
-function Wave({ days }: { days: DayMark[] }) {
-  const h = 40
-  const mid = h / 2
-  const step = 28
-  const w = step * 7
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="overflow-visible" aria-hidden="true">
-      <line x1={0} x2={w} y1={mid} y2={mid} stroke="#43c5c0" strokeOpacity={0.28} />
-      {days.map((m, i) => {
-        const x = 14 + i * step
-        if (!m) return <circle key={i} cx={x} cy={mid} r={2} fill="none" stroke="#43c5c055" strokeDasharray="1.5 1.5" />
-        if (m.done === 0) return <circle key={i} cx={x} cy={mid} r={2.2} fill="#2f4040" />
-        const share = m.done / m.total
-        const half = Math.max(5, share * (mid - 1))
-        const needle = (hh: number, ww: number) => `M${x} ${mid - hh} L${x + ww} ${mid} L${x} ${mid + hh} L${x - ww} ${mid} Z`
-        return (
-          <g key={i} className="gc-rc-needle" style={k(i)}>
-            <path d={needle(half * 0.62, 6)} fill="#43c5c0" opacity={0.16} transform="translate(5 0)" />
-            <path d={needle(half, 3.4)} fill="#43c5c0" opacity={share >= 1 ? 1 : 0.7} style={share >= 1 ? { filter: 'drop-shadow(0 0 4px #43c5c0aa)' } : undefined} />
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
-function Marks({ game }: { game: GameWeek }) {
-  const p = game.presetId
-  if (p === 'wuwa') return <Wave days={game.days} />
-  if (p === 'genshin') return <span className="gc-rc-gi" aria-hidden="true">{game.days.map((m, i) => <i key={i} data-v={levelOf(m)} style={k(i)} />)}</span>
-  if (p === 'nte') {
-    return (
-      <span className="gc-rc-nt" aria-hidden="true">
-        {game.days.map((m, i) => {
-          const lit = !m || m.done === 0 ? 0 : isFull(m) ? 4 : Math.min(3, Math.max(1, Math.round((m.done / m.total) * 4)))
-          return (
-            <i key={i} data-v={m ? undefined : 'off'}>
-              {[0, 1, 2, 3].map((q) => <b key={q} data-on={q < lit ? '' : undefined} style={{ '--k': i, '--q': q } as CSSProperties} />)}
-            </i>
-          )
-        })}
-      </span>
-    )
-  }
-  return <span className="gc-rc-dots" aria-hidden="true">{game.days.map((m, i) => <i key={i} data-v={levelOf(m)} style={k(i)} />)}</span>
-}
-
-// Day initials under the marks, spaced to sit under each shape
-const DAY_SLOT: Record<string, { w: number; gap: number; pad: number }> = {
-  genshin: { w: 16, gap: 14, pad: 4 },
-  wuwa: { w: 28, gap: 0, pad: 0 },
-  nte: { w: 20, gap: 6, pad: 0 },
-}
-
-function Stamp({ presetId }: { presetId: string }) {
-  const game = COLOR[presetId] ? presetId : 'other'
-  return (
-    <span className="gc-rc-stamp" data-game={game}>
-      {game === 'genshin' && <Emblem presetId="genshin" size={12} />}
-      {game === 'wuwa' && (
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-          <circle cx="7" cy="7" r="6" fill="none" stroke="#43c5c0" strokeOpacity=".5" />
-          <circle cx="7" cy="7" r="3.4" fill="none" stroke="#43c5c0" />
-          <path d="M7 4.6 7.9 7 7 9.4 6.1 7Z" fill="#43c5c0" />
-        </svg>
-      )}
-      {game === 'nte' && (
-        <span aria-hidden="true" className="inline-grid grid-cols-2 gap-[1.5px]">
-          <b className="h-1 w-1 bg-[#1a0710]" /><b className="h-1 w-1 bg-[#1a0710]" /><b className="h-1 w-1 bg-[#1a0710]" /><b className="h-1 w-1 bg-[#1a0710]/40" />
-        </span>
-      )}
-      Perfect week
-    </span>
-  )
+const remove = (key: string) => {
+  try { localStorage.removeItem(key) } catch { /* nothing to forget */ }
 }
 
 function Bars({ recap }: { recap: Recap }) {
@@ -168,12 +86,27 @@ export function WeekRecap({ data, now, icons }: { data: TodayData; now: Date; ic
   const [hidden, setHidden] = useState(() => read(HIDDEN_KEY))
   // Rebuilt when the data changes or the week turns over, not every minute
   const recap = useMemo(() => buildWeekRecap(data, now), [data, key]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!clock || !recap || !recapVisible(clock, now, hidden, force)) return null
+  if (!clock || !recap || !recapVisible(clock, now, null, force)) return null
+  const tz = data.games[0].timezone
+
+  // Hidden for this week: a slim line says so, with a way back
+  if (hidden === key) {
+    const next = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: tz }).format(weeklyPeriod(clock, now).end!)
+    return (
+      <section aria-label="Last week, hidden" className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-dashed border-line px-4 py-2">
+        <span className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+          <span className="gc-label">Last week</span>
+          <span className="text-xs text-muted">Hidden. A new recap comes after {next}’s reset.</span>
+        </span>
+        <Button variant="link" size="sm" onClick={() => { remove(HIDDEN_KEY); setHidden(null) }}>Show</Button>
+      </section>
+    )
+  }
   return (
     <RecapCard
       key={key}
       recap={recap}
-      tz={data.games[0].timezone}
+      tz={tz}
       weekKey={key}
       force={force}
       icons={icons}

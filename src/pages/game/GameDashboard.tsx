@@ -16,6 +16,7 @@ import { useGameFonts } from '../../lib/gameFonts'
 import { useMedia } from '../../lib/useMedia'
 import { useDataSaver } from '../../lib/dataSaver'
 import { GAMES_WITH_DAY, resolveGameMode, useDeviceDark, useLookChoice } from '../../lib/gameMode'
+import { GameHistory } from '../../components/GameHistory'
 
 type Props = {
   game: TodayData['games'][number]
@@ -417,6 +418,9 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
           )}
         </div>
       </div>
+
+      {/* G2-4: the last eight weeks, in the game's own shape */}
+      <GameHistory game={game} data={data} now={now} />
     </section>
   )
 }

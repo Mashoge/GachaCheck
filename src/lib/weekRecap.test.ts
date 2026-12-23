@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildWeekRecap, recapVisible, recapWeekKey, weekLabel, weekRange, weekSummary } from './weekRecap'
+import { buildGameHistory, buildWeekRecap, recapVisible, recapWeekKey, weekLabel, weekRange, weekSummary } from './weekRecap'
 import type { TodayData } from './today'
 
 // Manila, reset 04:00, weeks start Monday. "Now" is Wednesday Dec 23, so last week is Mon Dec 14 – Sun Dec 20.
@@ -131,5 +131,35 @@ describe('recapVisible', () => {
     expect(recapVisible(clock, thu, null)).toBe(false)
     expect(recapVisible(clock, mon, recapWeekKey(clock, mon))).toBe(false)
     expect(recapVisible(clock, thu, null, true)).toBe(true) // ?recap previews it any day
+  })
+})
+
+describe('buildGameHistory', () => {
+  const g = game('g1', 'nte', [task('a'), task('b'), { ...task('w1', { frequency: 'weekly' }), title: 'Echo farming' } as T, { ...task('w2', { frequency: 'weekly' }), title: 'Boss' } as T])
+
+  it('gives eight weeks ending with this one, with days still to come left empty', () => {
+    const h = buildGameHistory(g as never, ticks({ a: range(21, 23), b: range(21, 22) }), NOW)
+    expect(h.weeks).toHaveLength(8)
+    expect(weekRange(h.weeks[7].start, new Date(h.weeks[7].start.getTime() + 7 * 86_400_000), 'Asia/Manila')).toBe('Dec 21 – 27')
+    expect(h.weeks[7].days.map((d) => d && d.done)).toEqual([2, 2, 1, null, null, null, null])
+    expect(h.weeks[0].start.toISOString()).toBe(new Date('2026-11-02T04:00:00+08:00').toISOString())
+  })
+
+  it('finds the current and best runs, and counts today only once it is all done', () => {
+    const both = (days: string[]) => ({ a: days, b: days })
+    // Best: Nov 23 – Dec 3 (11 days). Now: Dec 17 – 22 (6 days); today (Dec 23) only half done
+    const h = buildGameHistory(g as never, ticks({ ...both([...range(23, 30, '11'), ...range(1, 3), ...range(17, 22)]), a: [...range(23, 30, '11'), ...range(1, 3), ...range(17, 23)] }), NOW)
+    expect(h.run).toBe(6)
+    expect(h.best?.length).toBe(11)
+    expect(h.best?.from.toISOString()).toBe(new Date('2026-11-23T04:00:00+08:00').toISOString())
+    const done = buildGameHistory(g as never, ticks(both([...range(17, 23)])), NOW)
+    expect(done.run).toBe(7) // today all done joins the run
+  })
+
+  it('counts weeklies over finished weeks and names the one left most', () => {
+    const h = buildGameHistory(g as never, ticks({ a: range(14, 20), w2: ['2026-12-15', '2026-12-08', '2026-12-01'] }), NOW)
+    expect(h.weeklyTotal).toBe(14) // 7 finished weeks × 2 weeklies
+    expect(h.weeklyDone).toBe(3)
+    expect(h.leftMost).toBe('Echo farming')
   })
 })

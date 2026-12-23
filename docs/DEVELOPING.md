@@ -74,6 +74,8 @@ and rolls everything back.
 
 "Last week" on Today (`src/components/WeekRecap.tsx`, numbers from `src/lib/weekRecap.ts`) shows for three
 days after the weekly reset. To see it on any day, open Today with `?recap` at the end of the address.
+Each game page has a History panel (`src/components/GameHistory.tsx`) with the last eight weeks; both
+draw a week with `src/components/RecapMarks.tsx`.
 
 ## Edge Functions and secrets
 
