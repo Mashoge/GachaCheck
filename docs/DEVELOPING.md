@@ -67,6 +67,14 @@ keep it in step with the migrations.
 The SQL tests in `supabase/tests/` run in the Supabase SQL Editor. Each one uses temporary rows
 and rolls everything back.
 
+`stamina_log` (G2-4) gets one row each time a meter's value is set, written by a trigger on
+`stamina_meters` and kept for 120 days. The app only reads it.
+
+## Weekly recap
+
+"Last week" on Today (`src/components/WeekRecap.tsx`, numbers from `src/lib/weekRecap.ts`) shows for three
+days after the weekly reset. To see it on any day, open Today with `?recap` at the end of the address.
+
 ## Edge Functions and secrets
 
 Secrets are set with `npx supabase secrets set NAME=value` and are never committed.

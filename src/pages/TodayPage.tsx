@@ -10,6 +10,7 @@ import { useBulkUndo } from '../components/bulkUndo/useBulkUndo'
 import { useNow } from '../lib/useNow'
 import { TodayCard } from '../components/TodayCard'
 import { WeekEnds } from '../components/WeekEnds'
+import { WeekRecap } from '../components/WeekRecap'
 import { ComingUp } from '../components/ComingUp'
 import { doNextItems, weekEndGroups } from '../lib/doNext'
 import { pulseTarget } from '../lib/urgency'
@@ -302,6 +303,8 @@ export default function TodayPage() {
             </div>
           </section>
 
+          {/* G2-4: last week's recap, for three days after the weekly reset */}
+          {data && <WeekRecap data={data} now={now} icons={icons} />}
         </div>
       )}
     </div>

@@ -1885,3 +1885,63 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 @keyframes gc-tick-ring { 0% { opacity: 0.9; scale: 1; } 100% { opacity: 0; scale: 2.3; } }
 @keyframes gc-tick-slash { 0% { opacity: 1; scale: 0 1; } 60% { opacity: 1; scale: 1 1; } 100% { opacity: 0; scale: 1.1 1; } }
 @media (prefers-reduced-motion: reduce) { [data-tickpop] { animation: none; } .gc-tickfx { display: none; } }
+
+/* G2-4: "Last week" on Today (components/WeekRecap.tsx). Each game draws its week in its own shape:
+   Genshin diamonds on a gold thread, WuWa a soundwave (one needle per day, height = dailies done), NTE
+   pixel blocks (each lit pixel a quarter). The opening moment plays once per week ([data-play]). */
+.gc-rc-row { position: relative; overflow: hidden; }
+.gc-rc-row::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--g) 0%, transparent 55%); opacity: 0.07; pointer-events: none; }
+.gc-rc-ghost { position: absolute; right: 18px; bottom: -14px; font: italic 900 64px/1 var(--font-display); color: #ffffff04; pointer-events: none; white-space: nowrap; }
+.gc-rc-big { font: 700 64px/0.95 var(--font-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.gc-rc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 999px; background: #b9b0ff1f; color: #cfc9ff; font: 700 12px/1 var(--font-display); letter-spacing: 0.02em; }
+.gc-rc-days { display: flex; font-size: 10px; color: var(--color-muted); }
+.gc-rc-days > span { text-align: center; }
+/* Genshin */
+.gc-rc-gi { position: relative; display: inline-flex; align-self: flex-start; gap: 14px; align-items: center; padding: 4px; }
+.gc-rc-gi::before { content: ""; position: absolute; left: 8px; right: 8px; top: 50%; height: 1px; background: linear-gradient(90deg, #d8b26a55, #d8b26a, #d8b26a55); transform-origin: left; }
+.gc-rc-gi > i { position: relative; width: 16px; height: 16px; rotate: 45deg; border: 1.5px solid #d8b26a; background: var(--color-surface); }
+.gc-rc-gi > i[data-v="full"] { background: #d8b26a; box-shadow: 0 0 10px #d8b26a88; }
+.gc-rc-gi > i[data-v="some"]::after { content: ""; position: absolute; inset: 3px; background: #d8b26a; }
+.gc-rc-gi > i[data-v="none"] { border-color: #4a4336; }
+.gc-rc-gi > i[data-v="off"] { border-style: dashed; border-color: #4a4336; }
+/* NTE */
+.gc-rc-nt { display: inline-flex; align-self: flex-start; gap: 6px; }
+.gc-rc-nt > i { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 20px; height: 20px; }
+.gc-rc-nt b { background: #2b2229; }
+.gc-rc-nt b[data-on] { background: #f65b9e; box-shadow: 0 0 6px #f65b9e66; }
+.gc-rc-nt > i[data-v="off"] { outline: 1px dashed #3a2c35; outline-offset: 1px; }
+.gc-rc-nt > i[data-v="off"] b { background: transparent; }
+/* A game of your own: plain dots */
+.gc-rc-dots { display: inline-flex; align-self: flex-start; gap: 10px; padding: 3px 0; }
+.gc-rc-dots > i { width: 14px; height: 14px; border-radius: 99px; border: 1.5px solid var(--color-accent); }
+.gc-rc-dots > i[data-v="full"] { background: var(--color-accent); }
+.gc-rc-dots > i[data-v="some"] { background: linear-gradient(0deg, var(--color-accent) 45%, transparent 45%); }
+.gc-rc-dots > i[data-v="none"] { border-color: var(--color-line); }
+.gc-rc-dots > i[data-v="off"] { border-style: dashed; border-color: var(--color-line); }
+/* Perfect week stamps */
+.gc-rc-stamp { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; font: 800 10px/1 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
+.gc-rc-stamp[data-game="genshin"] { rotate: -8deg; color: #2a2010; background: radial-gradient(circle at 30% 30%, #f3dca0, #d8b26a); border-radius: 999px; box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 3px #d8b26a, 0 4px 18px #d8b26a44; }
+.gc-rc-stamp[data-game="wuwa"] { color: #bff3f0; background: #0f1d1d; border-radius: 999px; border: 1px solid #43c5c0; box-shadow: 0 0 0 4px #43c5c014, 0 0 0 8px #43c5c00a, 0 0 22px #43c5c033; }
+.gc-rc-stamp[data-game="nte"] { rotate: 4deg; color: #1a0710; background: #f65b9e; font-style: italic; border-radius: 2px; box-shadow: 3px 3px 0 #ffffff22; }
+.gc-rc-stamp[data-game="other"] { color: var(--color-on-accent); background: var(--color-accent); border-radius: 999px; }
+@media (min-width: 640px) { .gc-rc-row .gc-rc-stamp { position: absolute; right: 22px; top: 50%; translate: 0 -50%; } }
+
+/* The opening moment (about 2 s, once a week; never with reduced motion or Data saver) */
+[data-play] .gc-rc-bar { transform-origin: bottom; animation: gc-rc-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--k) * 90ms); }
+[data-play] .gc-rc-gi::before { animation: gc-rc-draw 0.5s ease-out 0.35s both; }
+[data-play] .gc-rc-gi > i { animation: gc-rc-pop 0.32s cubic-bezier(0.3, 1.4, 0.5, 1) both; animation-delay: calc(0.45s + var(--k) * 70ms); }
+[data-play] .gc-rc-needle { transform-box: fill-box; transform-origin: center; animation: gc-rc-rise 0.38s cubic-bezier(0.3, 1.3, 0.5, 1) both; animation-delay: calc(0.55s + var(--k) * 70ms); }
+[data-play] .gc-rc-nt b[data-on] { animation: gc-rc-on 0.12s steps(2) both; animation-delay: calc(0.65s + var(--k) * 70ms + var(--q) * 40ms); }
+[data-play] .gc-rc-dots > i { animation: gc-rc-pop 0.3s ease-out both; animation-delay: calc(0.5s + var(--k) * 70ms); }
+[data-play] .gc-rc-in { animation: gc-rc-fade 0.4s ease-out both; animation-delay: var(--d, 0s); }
+[data-play] .gc-rc-row .gc-rc-stamp { animation: gc-rc-stamp 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) 1.5s both; }
+@keyframes gc-rc-pop { from { scale: 0; opacity: 0; } 70% { scale: 1.25; opacity: 1; } to { scale: 1; opacity: 1; } }
+@keyframes gc-rc-rise { from { transform: scaleY(0); } 75% { transform: scaleY(1.12); } to { transform: scaleY(1); } }
+@keyframes gc-rc-on { from { opacity: 0.12; } to { opacity: 1; } }
+@keyframes gc-rc-draw { from { scale: 0 1; } to { scale: 1 1; } }
+@keyframes gc-rc-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes gc-rc-fade { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+@keyframes gc-rc-stamp { 0% { opacity: 0; scale: 1.8; } 60% { opacity: 1; scale: 0.92; } 80% { scale: 1.04; } 100% { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-play] :is(.gc-rc-bar, .gc-rc-gi > i, .gc-rc-needle, .gc-rc-nt b, .gc-rc-dots > i, .gc-rc-in, .gc-rc-stamp), [data-play] .gc-rc-gi::before { animation: none !important; }
+}

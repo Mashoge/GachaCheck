@@ -385,6 +385,44 @@ export type Database = {
         }
         Relationships: []
       }
+      stamina_log: {
+        Row: {
+          cap: number
+          id: number
+          meter_id: string
+          minutes_per_point: number
+          recorded_at: string
+          user_id: string
+          value: number
+        }
+        Insert: {
+          cap: number
+          id?: never
+          meter_id: string
+          minutes_per_point: number
+          recorded_at: string
+          user_id: string
+          value: number
+        }
+        Update: {
+          cap?: number
+          id?: never
+          meter_id?: string
+          minutes_per_point?: number
+          recorded_at?: string
+          user_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stamina_log_meter_id_fkey"
+            columns: ["meter_id"]
+            isOneToOne: false
+            referencedRelation: "stamina_meters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stamina_meters: {
         Row: {
           cap: number
