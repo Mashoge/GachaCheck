@@ -75,6 +75,9 @@ Secrets are set with `npx supabase secrets set NAME=value` and are never committ
 |---|---|---|
 | `remind` | `CRON_SECRET`, `DISCORD_WEBHOOK_URL`; optional `APP_URL` adds an "Open GachaCheck" link | A schedule every 15 minutes, with the header `x-cron-secret`. `?dry=1` sends nothing and returns what it would send. |
 | `ingest` | `INGEST_SECRET` | The collector, with the header `x-ingest-secret`. `?dry=1` runs everything, then rolls it back. |
+| `discord-test` | `DISCORD_WEBHOOK_URL` (same as `remind`) | "Send a test message" on Reminders, with the signed-in user's token. Accounts only, one a minute. |
+
+Next steps for GachaCheck 2.0 are in [ROADMAP-2.0.md](ROADMAP-2.0.md).
 
 ## Automation
 

@@ -426,3 +426,7 @@ verify_jwt = false
 
 [functions.ingest]
 verify_jwt = false
+
+# SET-5: called from the app with the signed-in user's token, so Supabase checks it first
+[functions.discord-test]
+verify_jwt = true

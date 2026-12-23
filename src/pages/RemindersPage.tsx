@@ -90,6 +90,7 @@ export default function RemindersPage() {
               {' · '}Discord, every 15 minutes{' · '}
               <span title="Every time on this page uses it">{settings.timezone}</span>
             </span>
+            <DiscordTest />
           </p>
         )}
       </div>
@@ -359,5 +360,38 @@ function TimeField({ id, label, value, onChange }: { id: string; label: string; 
         }}
       />
     </div>
+  )
+}
+
+/** SET-5: sends one test message through the reminder webhook (discord-test function), so you can check
+ *  Discord still reaches your phone. Accounts only; at most one a minute. */
+function DiscordTest() {
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | string>('idle')
+  async function send() {
+    setState('sending')
+    const { data, error } = await supabase.functions.invoke('discord-test', { method: 'POST' })
+    if (!error && data?.sent) return setState('sent')
+    let message = 'Could not send the test. Try again.'
+    try {
+      const body = await (error as { context?: Response }).context?.json()
+      if (body?.error) message = body.error
+    } catch { /* keep the plain message */ }
+    setState(message)
+  }
+  const label = state === 'sending' ? 'Sending…' : state === 'sent' ? 'Sent: check Discord' : 'Send a test message'
+  const problem = state !== 'idle' && state !== 'sending' && state !== 'sent' ? state : null
+  return (
+    <span className="inline-flex items-center gap-2">
+      {' · '}
+      <button
+        type="button"
+        disabled={state === 'sending'}
+        onClick={() => void send()}
+        className="min-h-11 text-ink underline underline-offset-4 disabled:opacity-60"
+      >
+        {label}
+      </button>
+      {problem && <span role="status" className="text-urgent">{problem}</span>}
+    </span>
   )
 }
