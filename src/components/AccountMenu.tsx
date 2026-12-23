@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { GUEST_IDLE_DAYS } from '../lib/guest'
 import { Button, Notice, UserIcon, useConfirm } from './ui'
+import { FanNotice } from './FanNotice'
 
 // The account menu in the top bar: your email and Sign out, which used to sit in the bar on every page.
 // ACC-1: a guest sees a plain "Sign in" button instead of the person icon, and its menu says what guest
@@ -80,6 +81,7 @@ export function AccountMenu({ email, guest, onSignOut, onLeaveGuest }: {
               <Button full onClick={onSignOut}>Sign out</Button>
             </>
           )}
+          <FanNotice className="border-t border-line pt-3" />
         </div>
       )}
     </div>

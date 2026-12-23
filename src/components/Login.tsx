@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { GUEST_IDLE_DAYS, TURNSTILE_SITE_KEY } from '../lib/guest'
 import { Button, Card, Field, Input, Notice, PageTitle } from './ui'
 import { Turnstile } from './Turnstile'
+import { FanNotice } from './FanNotice'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -98,6 +99,7 @@ export default function Login() {
         </p>
 
         <Turnstile onToken={onToken} resetKey={resetKey} />
+        <FanNotice className="border-t border-line pt-4 text-center" />
       </Card>
     </main>
   )

@@ -147,8 +147,9 @@ GachaCheck is an unofficial fan project and is not affiliated with, endorsed or 
 Kuro Games, Hotta Studio or Perfect World. Genshin Impact, Wuthering Waves, Neverness to Everness, and
 their names, content and materials are trademarks and copyrights of their respective owners.
 
-Event cards can show official event art. It is not part of this repository and GachaCheck never copies or
-stores it: each picture is a link to where the publisher posted it (HoYoverse's and Kuro's own servers, or NTE's
-own Steam announcements), loaded by your browser and credited on the card. Only the publishers' official announcements are used, never leaked or unreleased content. The
-app's own emblems and motifs are original. If you own any of this art and want it removed, open an issue
-and it will be taken down.
+All official assets in GachaCheck belong to their respective owners, and none are part of this repository.
+Event cards show official event art from the publishers' own announcements, loaded from where they posted
+it (HoYoverse's and Kuro's servers, or NTE's Steam announcements) and credited on the card. Some event
+covers and each game's app icon are copies re-hosted on my own ImageKit, credited the same way. Only
+official announcements are used, never leaked or unreleased content. The app's own emblems and motifs are
+original. If you own any of this art and want it removed, open an issue and it will be taken down.
