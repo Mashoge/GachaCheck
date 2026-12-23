@@ -291,7 +291,8 @@ export function weekRange(start: Date, end: Date, tz: string): string {
 
 export type HistoryWeek = { start: Date; days: DayMark[]; dayStarts: Date[] } // days still to come are null
 export type GameHistory = {
-  weeks: HistoryWeek[] // oldest first; the last one is this week
+  weeks: HistoryWeek[] // oldest first; the last one is this week. Weeks before the game's tasks existed are left out
+  since: Date | null // the first day with dailies, when that's within the eight weeks
   run: number // full days in a row up to now (today counts once it's all done)
   best: { length: number; from: Date; to: Date } | null // the longest run in these weeks
   fullDays: number // finished days with every daily done
@@ -308,7 +309,7 @@ export function buildGameHistory(game: RecapGame, completions: Completions, now:
   const today = dailyPeriod(clock, now)
   const starts = Array.from({ length: count }, (_, i) => (i === count - 1 ? thisWeek : pastWeek(clock, now, count - 2 - i)).start)
 
-  const weeks: HistoryWeek[] = starts.map((start) => {
+  const all: HistoryWeek[] = starts.map((start) => {
     const periods = daysOf(clock, start)
     return {
       start,
@@ -316,6 +317,11 @@ export function buildGameHistory(game: RecapGame, completions: Completions, now:
       days: periods.map((p) => (p.start > now ? null : dayMark(game, completions, p))),
     }
   })
+  // Start at the first week that had any dailies (the game added later than eight weeks ago)
+  const firstWeek = all.findIndex((w) => w.days.some((d) => d !== null))
+  const weeks = firstWeek > 0 ? all.slice(firstWeek) : firstWeek === -1 ? all.slice(-1) : all
+  const firstDay = weeks[0].days.findIndex((d) => d !== null)
+  const since = firstWeek > 0 || (firstWeek === 0 && firstDay > 0) ? weeks[0].dayStarts[firstDay] : null
 
   // Finished days in order, for the best run and the totals (today joins once it's all done)
   const finished: { start: Date; mark: DayMark }[] = []
@@ -357,6 +363,7 @@ export function buildGameHistory(game: RecapGame, completions: Completions, now:
   const counted = finished.filter((d) => d.mark)
   return {
     weeks,
+    since,
     run,
     best,
     fullDays: counted.filter((d) => isFull(d.mark)).length,

@@ -17,4 +17,3 @@ export const DAY_SLOT: Record<string, { w: number; gap: number; pad: number }> =
   wuwa: { w: 28, gap: 0, pad: 0 },
   nte: { w: 20, gap: 6, pad: 0 },
 }
-

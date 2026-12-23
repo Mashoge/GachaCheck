@@ -22,9 +22,10 @@ export function GameHistory({ game, data, now }: { game: Game; data: TodayData; 
   const initial = fmt({ weekday: 'narrow' })
   const month = fmt({ month: 'short' })(now).toUpperCase()
 
+  const span = h.since ? `Since ${md(h.since)}` : 'Last 8 weeks'
   if (h.countedDays === 0 && h.weeks.every((w) => w.days.every((d) => !d || d.done === 0))) {
     return (
-      <Panel label="History" aside={<span className="text-xs text-muted">Last 8 weeks</span>}>
+      <Panel label="History" aside={<span className="text-xs text-muted">{span}</span>}>
         <p className="py-3 text-sm text-muted">Your history fills in here as you tick dailies.</p>
       </Panel>
     )
@@ -35,10 +36,10 @@ export function GameHistory({ game, data, now }: { game: Game; data: TodayData; 
   const runNote =
     h.run === 0 ? 'Finish today’s dailies to start one'
       : best && h.run < best.length ? `${best.length - h.run + 1} more and you beat your best (${best.length} days, ${md(best.from)} – ${md(best.to)})`
-        : 'Your best in these eight weeks'
+        : h.since ? 'Your best so far' : 'Your best in these eight weeks'
 
   return (
-    <Panel label="History" aside={<span className="text-xs text-muted">Last 8 weeks</span>} className="relative">
+    <Panel label="History" aside={<span className="text-xs text-muted">{span}</span>} className="relative">
       <span className="gc-hist-month" aria-hidden="true">{month}</span>
       <div className="relative grid gap-6 py-4 md:grid-cols-[auto_minmax(0,1fr)] md:gap-8">
         <div className="flex flex-col gap-1">

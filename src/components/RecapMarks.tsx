@@ -78,4 +78,3 @@ export function Stamp({ presetId }: { presetId: string }) {
     </span>
   )
 }
-

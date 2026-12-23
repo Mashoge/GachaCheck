@@ -163,3 +163,14 @@ describe('buildGameHistory', () => {
     expect(h.leftMost).toBe('Echo farming')
   })
 })
+
+describe('buildGameHistory for a game added recently', () => {
+  it('starts at the week the game was added and says since when', () => {
+    const g = game('g1', 'wuwa', [task('a', { created_at: '2026-12-15T20:00:00Z' })]) // Wednesday Dec 16, Manila
+    const h = buildGameHistory(g as never, ticks({ a: ['2026-12-18', '2026-12-22'] }), NOW)
+    expect(h.weeks).toHaveLength(2)
+    expect(weekRange(h.since!, new Date(h.since!.getTime() + 86_400_000), 'Asia/Manila')).toBe('Dec 16 – 16')
+    expect(h.weeks[0].days.map((d) => d && d.done)).toEqual([null, null, 0, 0, 1, 0, 0])
+    expect(h.countedDays).toBe(7) // Wed Dec 16 to Tue Dec 22
+  })
+})
