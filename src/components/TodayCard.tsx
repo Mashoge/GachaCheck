@@ -10,6 +10,7 @@ import { RosterMotif } from './RosterMotif'
 import { cardHeadline, DAILY_RUSH_MS, meterTag, type GameCard } from '../lib/today'
 import { formatClock, formatDuration } from '../lib/time'
 import { staleFor } from '../lib/stamina'
+import { todayTimerLines } from '../lib/gameTimers'
 import type { CharacterImage } from '../lib/characterImages'
 
 // THM-8: one Today card. The same structure for every game; the look comes from index.css
@@ -31,6 +32,7 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
   const awake = useAwake(ref)
   usePageGlow(ref, awake, card.presetId)
   const headline = cardHeadline(card, now)
+  const timers = todayTimerLines(card.timers, now)
   const m = card.meter
   const left = card.dailyTotal - card.dailyDone
   const allDailies = card.dailyTotal > 0 && left === 0
@@ -170,7 +172,7 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
         <span className="gc-sub mt-2 text-xs text-muted">{sub}</span>
         {headline === 'meter' && meterActions}
 
-        {(meterRow || card.note || card.hasEndgame) && <span aria-hidden="true" className="gc-rule mt-3.5 mb-2.5" />}
+        {(meterRow || card.note || card.hasEndgame || timers.length > 0) && <span aria-hidden="true" className="gc-rule mt-3.5 mb-2.5" />}
         {meterRow ? (
           <>
             <Row label={m.name}>
@@ -200,6 +202,16 @@ export function TodayCard({ card, now, iconUrl, images, footer, after, meterActi
             <span className="gc-endtime font-display font-semibold">All cleared</span>
           </span>
         )}
+        {/* G2-14: from HoYoLAB via the PC helper: expeditions, and the Transformer once it's ready */}
+        {timers.map((t) => (
+          <span key={t.key} className="gc-end flex items-center justify-between gap-3 py-2">
+            <span className="min-w-0 text-sm font-semibold">
+              {t.title}
+              <span className="gc-endsub block text-xs font-normal text-muted">{t.sub}</span>
+            </span>
+            <span className={`gc-endtime shrink-0 font-display font-semibold ${t.ready ? 'gc-ready' : ''}`}>{t.right}</span>
+          </span>
+        ))}
       </div>
 
       {/* Something asked after an action (the spend prompt) opens over the bottom of this card, just

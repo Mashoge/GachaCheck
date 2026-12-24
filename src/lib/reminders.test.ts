@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildReminders, discordBody, earlyStaminaReminders, eventReminders, inQuietHours, inWorkHours, nudgeReminder, rankLeft, resetMessages, staminaReminders, toMessages, whatsLeft, withoutRepeatedEvents,
+  buildReminders, discordBody, earlyStaminaReminders, timerReminders, eventReminders, inQuietHours, inWorkHours, nudgeReminder, rankLeft, resetMessages, staminaReminders, toMessages, whatsLeft, withoutRepeatedEvents,
   type Completions, type ReminderEvent, type ReminderGame, type ReminderSettings, type ReminderTask,
 } from '../../supabase/functions/_shared/reminders.ts'
 
@@ -574,5 +574,36 @@ describe('estimated meters in pings', () => {
     const g = game({ stamina_meters: [{ id: 'm1', name: 'Waveplates', cap: 240, minutes_per_point: 6, fills_when_full_of: null, current_value: 240, value_recorded_at: '2026-11-12T20:30:00+08:00' }] })
     const [r] = staminaReminders([g], NINE_PM)
     expect(r.text).toBe('**Wuthering Waves**: Waveplates are full (240/240).')
+  })
+})
+
+describe('expedition and Transformer pings (G2-14)', () => {
+  const now = at('2026-11-12T15:00:00+08:00')
+  const genshin = (timers: ReminderGame['game_timers'], extra: Partial<ReminderGame> = {}) =>
+    game({ id: 'gi', name: 'Genshin Impact', game_timers: timers, ...extra })
+  const back = { id: 't1', key: 'expeditions', ready_at: '2026-11-12T14:30:00+08:00', value: 5, max: 5 }
+  const transformer = { id: 't2', key: 'transformer', ready_at: '2026-11-12T14:59:00+08:00', value: null, max: null }
+
+  it('pings once per ready time when expeditions are back and the Transformer is ready', () => {
+    const r = timerReminders([genshin([back, transformer])], now)
+    expect(r.map((x) => x.text)).toEqual([
+      '**Genshin Impact**: all 5 expeditions are back. Collect them and send them out again.',
+      '**Genshin Impact**: the Parametric Transformer is ready to use.',
+    ])
+    expect(r[0].key).toBe(`timer:t1:${new Date(back.ready_at).toISOString()}`)
+  })
+
+  it('waits until ready, and stays quiet for something ready long ago or with none out', () => {
+    expect(timerReminders([genshin([{ ...back, ready_at: '2026-11-12T16:00:00+08:00' }])], now)).toEqual([])
+    expect(timerReminders([genshin([{ ...back, ready_at: '2026-11-11T09:00:00+08:00' }])], now)).toEqual([])
+    expect(timerReminders([genshin([{ ...back, ready_at: null, max: 0 }])], now)).toEqual([])
+  })
+
+  it('follows the game\'s Stamina switch and rest days, and waits out quiet hours', () => {
+    expect(timerReminders([genshin([back], { notify_stamina: false })], now)).toEqual([])
+    expect(timerReminders([genshin([back], { skipped_until: '2026-11-13T04:00:00+08:00' })], now)).toEqual([])
+    const quiet = { ...settings, quiet_start: '14:00:00', quiet_end: '16:00:00' }
+    expect(buildReminders(quiet, [genshin([back])], ticks({}), now).filter((r) => r.kind === 'timer')).toEqual([])
+    expect(buildReminders(settings, [genshin([back])], ticks({}), now).filter((r) => r.kind === 'timer')).toHaveLength(1)
   })
 })

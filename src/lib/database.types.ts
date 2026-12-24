@@ -282,6 +282,47 @@ export type Database = {
         }
         Relationships: []
       }
+      game_timers: {
+        Row: {
+          game_id: string
+          id: string
+          key: string
+          max: number | null
+          ready_at: string | null
+          updated_at: string
+          user_id: string
+          value: number | null
+        }
+        Insert: {
+          game_id: string
+          id?: string
+          key: string
+          max?: number | null
+          ready_at?: string | null
+          updated_at?: string
+          user_id: string
+          value?: number | null
+        }
+        Update: {
+          game_id?: string
+          id?: string
+          key?: string
+          max?: number | null
+          ready_at?: string | null
+          updated_at?: string
+          user_id?: string
+          value?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_timers_game_id_fkey"
+            columns: ["game_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       games: {
         Row: {
           created_at: string
@@ -427,6 +468,7 @@ export type Database = {
         Row: {
           cap: number
           created_at: string
+          confirmed_at: string | null
           current_value: number
           fills_when_full_of: string | null
           game_id: string
@@ -444,6 +486,7 @@ export type Database = {
         Insert: {
           cap: number
           created_at?: string
+          confirmed_at?: string | null
           current_value?: number
           fills_when_full_of?: string | null
           game_id: string
@@ -461,6 +504,7 @@ export type Database = {
         Update: {
           cap?: number
           created_at?: string
+          confirmed_at?: string | null
           current_value?: number
           fills_when_full_of?: string | null
           game_id?: string
@@ -704,7 +748,15 @@ export type Database = {
         Returns: string
       }
       sync_genshin: {
-        Args: { p_key: string; p_resin: number; p_full_in: number | null; p_commissions: boolean }
+        Args: {
+          p_key: string; p_resin: number; p_full_in: number | null; p_commissions: boolean
+          // G2-14: optional, from newer helpers
+          p_bosses_left?: number | null; p_bosses_limit?: number | null
+          p_realm?: number | null; p_realm_max?: number | null; p_realm_full_in?: number | null
+          p_expeditions_out?: number | null; p_expeditions_max?: number | null
+          p_expeditions_back?: number | null; p_expeditions_in?: number | null
+          p_transformer_in?: number | null
+        }
         Returns: Json
       }
       // ACC-1 guest mode

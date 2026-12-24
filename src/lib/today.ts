@@ -8,6 +8,7 @@ import { isTaskSkipped, progress } from '../../supabase/functions/_shared/progre
 import { useRefreshOnFocus } from './useRefreshOnFocus'
 import { createShared } from './shared'
 import { groupCompletionRows, nonResettingTaskIds, type CompletionRow } from './completionHistory'
+import type { TimerRow } from './gameTimers'
 
 export type Game = GameSummary
 export type Task = GameSummary['tasks'][number]
@@ -296,6 +297,7 @@ export type GameCard = {
   overflow: MeterState | null // a meter that fills once the main one is full (WuWa's Waveplate Crystals)
   meterSoon: boolean // the main meter is at its ping threshold (SUP-3) but not full yet
   hasEndgame: boolean
+  timers: TimerRow[] // G2-14: expeditions, Transformer and boss discounts from the PC helper (Genshin)
 }
 
 // ---- Which number leads a Today card (THM-8) ----
@@ -437,6 +439,7 @@ export function buildToday(data: TodayData, now: Date) {
       overflow: meters.find((m) => m.isOverflow) ?? null,
       meterSoon,
       hasEndgame: game.tasks.some((x) => x.category === 'endgame' && isVisible(x)),
+      timers: game.game_timers ?? [],
     })
   }
 

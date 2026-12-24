@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   cookieHeader, duration, dynamicSecret, explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary,
-  syncFromNotes, syncDue, taskCommand, taskSettingsScript, DS_SALT,
+  syncBody, syncFromNotes, syncDue, taskCommand, taskSettingsScript, DS_SALT,
   closedGames, encodeCommand, playedToast, runningGames, toastScript,
 } from './lib.mjs'
 
@@ -152,5 +152,53 @@ describe('"Played WuWa?" (STA-8)', () => {
     expect(script).toContain('launch="https://gacha-check.vercel.app/?set=nte"')
     expect(script).toContain("GachaCheck''s estimate") // the apostrophe is escaped for PowerShell
     expect(Buffer.from(encodeCommand('hi'), 'base64').toString('utf16le')).toBe('hi')
+  })
+})
+
+// G2-14: a real notes answer (shape as HoYoLAB sends it; numbers from a public report)
+const fullNotes = {
+  current_resin: 45, max_resin: 200, resin_recovery_time: '74004',
+  finished_task_num: 4, total_task_num: 4, is_extra_task_reward_received: true,
+  remain_resin_discount_num: 1, resin_discount_num_limit: 3,
+  current_expedition_num: 5, max_expedition_num: 5,
+  expeditions: [
+    { status: 'Ongoing', remained_time: '4904' }, { status: 'Ongoing', remained_time: '1200' },
+    { status: 'Finished', remained_time: '0' }, { status: 'Finished', remained_time: '0' }, { status: 'Ongoing', remained_time: '300' },
+  ],
+  current_home_coin: 1050, max_home_coin: 2400, home_coin_recovery_time: '160515',
+  transformer: { obtained: true, recovery_time: { Day: 6, Hour: 1, Minute: 2, Second: 3, reached: false } },
+}
+
+describe('extras from HoYoLAB (G2-14)', () => {
+  it('reads boss discounts, Realm Currency, expeditions and the Transformer', () => {
+    expect(syncFromNotes(fullNotes)).toMatchObject({
+      bossesLeft: 1, bossesLimit: 3,
+      realm: 1050, realmMax: 2400, realmFullIn: 160515,
+      expeditionsOut: 5, expeditionsMax: 5, expeditionsBack: 2, expeditionsIn: 4904,
+      transformerIn: 6 * 86400 + 3600 + 120 + 3,
+    })
+  })
+
+  it('reads a ready Transformer as 0 and a locked one as nothing', () => {
+    expect(syncFromNotes({ ...fullNotes, transformer: { obtained: true, recovery_time: { Day: 0, Hour: 0, Minute: 0, Second: 0, reached: true } } }).transformerIn).toBe(0)
+    expect(syncFromNotes({ ...fullNotes, transformer: { obtained: false } }).transformerIn).toBeNull()
+  })
+
+  it('leaves out what HoYoLAB leaves out, so older notes still sync', () => {
+    const s = syncFromNotes({ current_resin: 10, resin_recovery_time: '100', finished_task_num: 0, total_task_num: 4 })
+    expect(s).toMatchObject({ bossesLeft: null, realm: null, realmMax: null, expeditionsOut: null, transformerIn: null })
+    expect(syncFromNotes({ ...fullNotes, max_home_coin: 0, current_home_coin: 0 }).realm).toBeNull() // no teapot yet
+    expect(syncFromNotes({ ...fullNotes, expeditions: [], current_expedition_num: 0 })).toMatchObject({ expeditionsOut: 0, expeditionsIn: 0 })
+  })
+
+  it('sends every value by name, with nothing for what is missing', () => {
+    const body = syncBody('gcs_x', syncFromNotes(fullNotes))
+    expect(body).toMatchObject({ p_key: 'gcs_x', p_resin: 45, p_commissions: true, p_bosses_left: 1, p_realm: 1050, p_expeditions_in: 4904, p_transformer_in: 522123 })
+    expect(syncBody('gcs_x', syncFromNotes({ current_resin: 1 })).p_realm).toBeNull()
+  })
+
+  it('says all of it in the log line', () => {
+    const line = summary(syncFromNotes(fullNotes), { commissions: 'already', bosses: 'not_done' })
+    expect(line).toBe('Resin 45/200, full in 20h 33m; commissions 4/4, bonus claimed (already ticked); boss discounts left 1/3; Realm Currency 1050/2400, full in 1d 20h; expeditions 2/5 back, all in 1h 21m; Transformer in 6d 1h.')
   })
 })

@@ -11,7 +11,12 @@ export type MeterRow = {
   value_recorded_at: string
   spend_presets?: number[]
   ping_at?: number | null // SUP-3: ping when the meter reaches this value; null = 90% of the cap
+  confirmed_at?: string | null // G2-14: last time the PC helper saw this same value (it isn't saved again)
 }
+
+/** When the value was last known right: entered, synced, or confirmed unchanged by a sync. */
+const knownAt = (m: Pick<MeterRow, 'value_recorded_at' | 'confirmed_at'>) =>
+  Math.max(new Date(m.value_recorded_at).getTime(), m.confirmed_at ? new Date(m.confirmed_at).getTime() : 0)
 
 export type MeterState = {
   id: string
@@ -53,7 +58,7 @@ export function meterStates(meters: MeterRow[], nowDate: Date): MeterState[] {
     const parent = m.fills_when_full_of ? byId.get(m.fills_when_full_of) : undefined
     if (!parent) {
       const s = plain(m, now)
-      return { id: m.id, name: m.name, cap: m.cap, value: s.value, full: s.full, isOverflow: false, fullAt: s.fullAt, nextPointAt: s.nextPointAt, recordedAt: new Date(m.value_recorded_at) }
+      return { id: m.id, name: m.name, cap: m.cap, value: s.value, full: s.full, isOverflow: false, fullAt: s.fullAt, nextPointAt: s.nextPointAt, recordedAt: new Date(knownAt(m)) }
     }
 
     const p = plain(parent, now)
@@ -68,7 +73,7 @@ export function meterStates(meters: MeterRow[], nowDate: Date): MeterState[] {
       id: m.id, name: m.name, cap: m.cap, value, full, isOverflow: true,
       fullAt: full || fillFrom === null ? null : new Date(fillFrom + (m.cap - base) * step),
       nextPointAt: full || fillFrom === null ? null : new Date(fillFrom + (gained + 1) * step),
-      recordedAt: new Date(Math.min(recorded, new Date(parent.value_recorded_at).getTime())),
+      recordedAt: new Date(Math.min(knownAt(m), knownAt(parent))),
     }
   })
 }

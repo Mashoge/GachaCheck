@@ -197,9 +197,11 @@ export const PRESETS: GamePreset[] = [
 
 export const DEFAULT_SPENDS = [20, 40, 60]
 
-/** The one-tap "spent" amounts for a meter: its own saved list, else its game's usual costs, else 20/40/60. */
+/** The one-tap "spent" amounts for a meter: its own saved list, else its game's usual costs, else 20/40/60
+ * (none for a meter the PC helper keeps, such as Realm Currency). */
 export function spendButtons(row: { spend_presets?: number[] | null; preset_key?: string | null }): number[] {
   if (row.spend_presets && row.spend_presets.length > 0) return row.spend_presets
+  if (row.preset_key?.startsWith('helper:')) return [] // G2-14: kept by the PC helper (Realm Currency): Set only
   const fromPreset = row.preset_key ? PRESETS.flatMap((p) => p.meters).find((m) => m.key === row.preset_key)?.spend : undefined
   return fromPreset ?? DEFAULT_SPENDS
 }

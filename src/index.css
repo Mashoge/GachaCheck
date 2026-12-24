@@ -1957,3 +1957,7 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 .gc-theme[data-game="nte"][data-mode="day"] .gc-rc-nt b { background: #ece4e8; }
 .gc-theme[data-game="nte"][data-mode="day"] .gc-rc-nt b[data-on] { background: #f65b9e; box-shadow: none; }
 .gc-theme[data-game="wuwa"][data-mode="day"] .gc-hist-run .gc-hist-num { color: #1f9590; }
+
+/* G2-14: a HoYoLAB timer that's ready (expeditions back, Transformer off cooldown) */
+.gc-ready { color: var(--color-accent); }
+.gc-theme[data-mode="day"] .gc-ready { color: #4f43c4; }

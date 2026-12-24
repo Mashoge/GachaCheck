@@ -17,6 +17,7 @@ import { useMedia } from '../../lib/useMedia'
 import { useDataSaver } from '../../lib/dataSaver'
 import { GAMES_WITH_DAY, resolveGameMode, useDeviceDark, useLookChoice } from '../../lib/gameMode'
 import { GameHistory } from '../../components/GameHistory'
+import { lastReport, timerLines } from '../../lib/gameTimers'
 
 type Props = {
   game: TodayData['games'][number]
@@ -62,6 +63,8 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
     { label: 'Monthly', items: tasks.filter((t) => t.category !== 'endgame' && t.frequency === 'monthly') },
   ].filter((g) => g.items.length > 0)
   const endgame = tasks.filter((t) => t.category === 'endgame')
+  const hoyolab = timerLines(game.game_timers, now)
+  const reported = lastReport(game.game_timers)
   const goals = tasks.filter((t) => t.category === 'goal' || t.frequency === 'none')
   const events = data.events.filter((e) => e.game_id === game.id)
 
@@ -307,6 +310,22 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
 
         {/* Endgame, Events, Goals */}
         <div className="flex flex-col gap-5 [grid-area:side]">
+          {/* G2-14: what the PC helper reads from HoYoLAB besides Resin and commissions */}
+          {hoyolab.length > 0 && (
+            <Panel label="From HoYoLAB" aside={reported ? <span className="text-xs text-muted">Updated {formatDuration(Math.max(60_000, now.getTime() - reported.getTime()))} ago</span> : undefined}>
+              <div className="-mx-4 flex flex-col divide-y divide-line">
+                {hoyolab.map((t) => (
+                  <div key={t.key} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5">
+                    <span className="min-w-0 text-sm font-semibold">
+                      {t.title}
+                      <span className="block text-xs font-normal text-muted">{t.sub}</span>
+                    </span>
+                    <span className={`shrink-0 font-display text-sm font-semibold ${t.ready ? 'gc-ready' : ''}`}>{t.right}</span>
+                  </div>
+                ))}
+              </div>
+            </Panel>
+          )}
           {endgame.length > 0 && (
             <Panel label="Endgame">
               <div className="-mx-4 flex flex-col divide-y divide-line">

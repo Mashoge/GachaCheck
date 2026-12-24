@@ -5,9 +5,16 @@ Genshin **Real-Time Notes** on HoYoLAB and sends GachaCheck:
 
 - your **Original Resin**, and when it will be full (so the countdown and stamina pings stay right);
 - whether today's **commissions** are done: all four finished *and* the bonus claimed from Katheryne.
-  Then it ticks "Daily commissions" for today (once).
+  Then it ticks "Daily commissions" for today (once);
+- your **weekly boss discounts** left. When none are left, it ticks "Weekly bosses" for this week (once);
+- your **Realm Currency**, its cap and when it will be full. It shows as its own meter on the Genshin page
+  and pings before it caps, like Resin;
+- your **expeditions** (how many are out, and when the last one is back) and the **Parametric
+  Transformer** (when it's ready). Both show on Today and the Genshin page, with a Discord ping when ready.
 
-Nothing else is sent, and it never touches the game.
+A value that hasn't changed since the last update isn't saved again, so a full meter pings once, not
+every 15 minutes. Nothing else is sent, and it never touches the game. The helper runs from this folder,
+so pulling a new version of GachaCheck updates it; there's nothing to set up again.
 
 ## Before you start
 

@@ -29,6 +29,7 @@ export type ReminderGame = {
   skipped_until: string | null
   tasks: ReminderTask[]
   stamina_meters: MeterRow[]
+  game_timers?: { id: string; key: string; ready_at: string | null; value: number | null; max: number | null }[] // G2-14
 }
 
 export type ReminderSettings = {
@@ -58,7 +59,7 @@ export type ReminderEvent = {
 }
 
 export type Reminder = {
-  kind: 'stamina' | 'nudge' | 'event' | 'reset'
+  kind: 'stamina' | 'nudge' | 'event' | 'reset' | 'timer'
   key: string // saved in notify_log so the same reminder is never sent twice
   text: string
   eventId?: string // for kind 'event'
@@ -169,6 +170,29 @@ export function staminaReminders(games: ReminderGame[], now: Date): Reminder[] {
         : `**${game.name}**: ${m.name} ${guess ? 'should be' : be} at ${m.value}/${m.cap}, full ${relative(m.fullAt)} (${clockTime(m.fullAt)}).`) + estimateNote(m, now)
       // The key changes whenever a new value is entered, so each fill-up pings once.
       out.push({ kind: 'stamina', key: `stamina:${m.id}:${new Date(row.value_recorded_at).toISOString()}`, text })
+    }
+  }
+  return out
+}
+
+// ---- G2-14: expeditions back and the Parametric Transformer ready (Genshin, from the PC helper) ----
+// One ping per ready time, under the game's Stamina switch. Only for a ready time in the last 12 hours, so
+// something that was ready long ago (the PC was off, or this just shipped) doesn't ping out of the blue.
+
+export const TIMER_PING_WINDOW_MS = 12 * 60 * 60_000
+
+export function timerReminders(games: ReminderGame[], now: Date): Reminder[] {
+  const out: Reminder[] = []
+  for (const game of games) {
+    if (!game.notify_stamina || isSkipped(game, now)) continue
+    for (const t of game.game_timers ?? []) {
+      if (!t.ready_at) continue
+      const at = new Date(t.ready_at)
+      if (at > now || now.getTime() - at.getTime() > TIMER_PING_WINDOW_MS) continue
+      let text: string | null = null
+      if (t.key === 'expeditions' && (t.max ?? 0) > 0) text = `**${game.name}**: all ${t.max} expeditions are back. Collect them and send them out again.`
+      if (t.key === 'transformer') text = `**${game.name}**: the Parametric Transformer is ready to use.`
+      if (text) out.push({ kind: 'timer', key: `timer:${t.id}:${at.toISOString()}`, text })
     }
   }
   return out
@@ -368,7 +392,7 @@ export function buildReminders(settings: ReminderSettings, games: ReminderGame[]
   // An early ping shares its key with the ordinary one, so the meter is pinged once, with the clearer text
   const byKey = new Map<string, Reminder>()
   if (!held) for (const r of [...staminaReminders(games, now), ...earlyStaminaReminders(settings, games, now)]) byKey.set(r.key, r)
-  const stamina = [...byKey.values()]
+  const stamina = [...byKey.values(), ...(held ? [] : timerReminders(games, now))]
   const ending = held ? [] : eventReminders(settings, games, events, now)
   const resets = held ? [] : resetMessages(settings, games, now)
   return [...resets, ...stamina, ...ending, ...(nudge ? [nudge] : [])]

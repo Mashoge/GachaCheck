@@ -25,7 +25,7 @@ import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import {
-  explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary, syncFromNotes, taskCommand, taskSettingsScript, TASK_NAME,
+  explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary, syncBody, syncFromNotes, taskCommand, taskSettingsScript, TASK_NAME,
   closedGames, DEFAULT_APP_URL, encodeCommand, playedToast, runningGames, WATCHED_GAMES, toastScript, syncDue, SYNC_MINUTES, TICK_MINUTES,
 } from './lib.mjs'
 
@@ -147,7 +147,7 @@ async function sendToGachaCheck(config, sync) {
     res = await fetch(`${config.supabaseUrl.replace(/\/$/, '')}/rest/v1/rpc/sync_genshin`, {
       method: 'POST',
       headers: { apikey: config.publishableKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ p_key: config.helperKey, p_resin: sync.resin, p_full_in: sync.fullIn, p_commissions: sync.commissions }),
+      body: JSON.stringify(syncBody(config.helperKey, sync)),
       signal: AbortSignal.timeout(20_000),
     })
   } catch (e) {

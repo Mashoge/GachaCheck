@@ -69,7 +69,8 @@ export function notesRequest(config, seconds, letters) {
 /**
  * What GachaCheck needs from your notes: Resin, seconds until it's full, and whether commissions are done
  * (all finished and the bonus claimed from Katheryne). Newer notes also carry a daily_task block; it's
- * used when the older fields are missing.
+ * used when the older fields are missing. G2-14 adds weekly boss discounts, Realm Currency, expeditions and
+ * the Parametric Transformer; any of those HoYoLAB leaves out is sent as nothing (null) and left alone.
  */
 export function syncFromNotes(data) {
   const resin = Number(data?.current_resin)
@@ -79,7 +80,53 @@ export function syncFromNotes(data) {
   const finished = Number(data?.finished_task_num ?? task.finished_num ?? 0)
   const total = Number(data?.total_task_num ?? task.total_num ?? 0)
   const claimed = Boolean(data?.is_extra_task_reward_received ?? task.is_extra_task_reward_received)
-  return { resin, maxResin: Number(data?.max_resin) || null, fullIn, finished, total, claimed, commissions: total > 0 && finished >= total && claimed }
+  return {
+    resin, maxResin: Number(data?.max_resin) || null, fullIn, finished, total, claimed,
+    commissions: total > 0 && finished >= total && claimed,
+    ...extrasFromNotes(data),
+  }
+}
+
+const whole = (v) => {
+  const n = Number(v)
+  return v !== null && v !== undefined && v !== '' && Number.isFinite(n) && n >= 0 ? Math.round(n) : null
+}
+
+/** G2-14: the weekly boss discounts, Realm Currency, expeditions and the Transformer, as the sync takes them. */
+export function extrasFromNotes(data) {
+  const realmMax = whole(data?.max_home_coin)
+  const realm = realmMax ? whole(data?.current_home_coin) : null // 0 max = Serenitea Pot not unlocked
+  const trips = Array.isArray(data?.expeditions) ? data.expeditions : null
+  const left = trips ? trips.filter((e) => e?.status !== 'Finished').map((e) => whole(e?.remained_time) ?? 0) : []
+  const t = data?.transformer
+  const tr = t?.recovery_time
+  return {
+    bossesLeft: whole(data?.remain_resin_discount_num),
+    bossesLimit: whole(data?.resin_discount_num_limit),
+    realm,
+    realmMax: realm === null ? null : realmMax,
+    realmFullIn: realm === null ? null : whole(data?.home_coin_recovery_time) ?? 0,
+    expeditionsOut: trips ? trips.length : whole(data?.current_expedition_num),
+    expeditionsMax: whole(data?.max_expedition_num),
+    expeditionsBack: trips ? trips.length - left.length : null,
+    expeditionsIn: trips ? Math.max(0, ...left) : null,
+    // Not unlocked: null. Ready: 0. Otherwise the seconds left (HoYoLAB gives days, hours, minutes, seconds)
+    transformerIn: !t || t.obtained === false ? null
+      : tr?.reached ? 0
+        : ((whole(tr?.Day) ?? 0) * 86400 + (whole(tr?.Hour) ?? 0) * 3600 + (whole(tr?.Minute) ?? 0) * 60 + (whole(tr?.Second) ?? 0)),
+  }
+}
+
+/** The body for GachaCheck's sync_genshin, from syncFromNotes. */
+export function syncBody(helperKey, sync) {
+  return {
+    p_key: helperKey, p_resin: sync.resin, p_full_in: sync.fullIn, p_commissions: sync.commissions,
+    p_bosses_left: sync.bossesLeft ?? null, p_bosses_limit: sync.bossesLimit ?? null,
+    p_realm: sync.realm ?? null, p_realm_max: sync.realmMax ?? null, p_realm_full_in: sync.realmFullIn ?? null,
+    p_expeditions_out: sync.expeditionsOut ?? null, p_expeditions_max: sync.expeditionsMax ?? null,
+    p_expeditions_back: sync.expeditionsBack ?? null, p_expeditions_in: sync.expeditionsIn ?? null,
+    p_transformer_in: sync.transformerIn ?? null,
+  }
 }
 
 /** HoYoLAB's answer codes, in words, with what to do. */
@@ -115,11 +162,24 @@ export function explainRetcode(retcode, message = '') {
 export function summary(sync, result) {
   const commissions = { ticked: 'ticked', already: 'already ticked', not_done: 'not done yet', no_task: 'no task to tick' }[result?.commissions] ?? 'unknown'
   if (result?.skipped === 'too_soon') return 'Skipped: the last update was less than a minute ago.'
-  return `Resin ${sync.resin}${sync.maxResin ? `/${sync.maxResin}` : ''}, full in ${duration(sync.fullIn)}; commissions ${sync.finished}/${sync.total}${sync.claimed ? ', bonus claimed' : ''} (${commissions}).`
+  const parts = [`Resin ${sync.resin}${sync.maxResin ? `/${sync.maxResin}` : ''}, full in ${duration(sync.fullIn)}`,
+    `commissions ${sync.finished}/${sync.total}${sync.claimed ? ', bonus claimed' : ''} (${commissions})`]
+  if (sync.bossesLeft != null) {
+    const bosses = { ticked: 'ticked', already: 'already ticked', no_task: 'no task to tick' }[result?.bosses]
+    parts.push(`boss discounts left ${sync.bossesLeft}${sync.bossesLimit != null ? `/${sync.bossesLimit}` : ''}${bosses ? ` (${bosses})` : ''}`)
+  }
+  if (sync.realm != null) parts.push(`Realm Currency ${sync.realm}/${sync.realmMax}, full in ${duration(sync.realmFullIn)}`)
+  if (sync.expeditionsOut != null) {
+    parts.push(sync.expeditionsOut === 0 ? 'no expeditions out'
+      : `expeditions ${sync.expeditionsBack ?? 0}/${sync.expeditionsOut} back${sync.expeditionsIn ? `, all in ${duration(sync.expeditionsIn).replace(' (full)', '')}` : ''}`)
+  }
+  if (sync.transformerIn != null) parts.push(sync.transformerIn === 0 ? 'Transformer ready' : `Transformer in ${duration(sync.transformerIn)}`)
+  return `${parts.join('; ')}.`
 }
 
 export function duration(seconds) {
   if (!seconds) return 'now (full)'
+  if (seconds >= 86400) return `${Math.floor(seconds / 86400)}d ${Math.floor((seconds % 86400) / 3600)}h`
   const h = Math.floor(seconds / 3600)
   const m = Math.floor((seconds % 3600) / 60)
   return h ? `${h}h ${m}m` : `${m}m`
