@@ -73,7 +73,8 @@ begin
   v_had_tick := exists (select 1 from public.completions where task_id = v_task and period_start = v_day);
 
   -- A second account with its own Genshin game, which must never change
-  insert into auth.users (id, email) values (v_other, 'zz-sync-other@example.com');
+  -- A guest (new accounts are refused since ACC-1), which is enough to own a game
+  insert into auth.users (id, email, is_anonymous) values (v_other, 'zz-sync-other@example.com', true);
   insert into public.games (user_id, name, preset_id, server, timezone, daily_reset_time)
   values (v_other, 'Genshin Impact', 'genshin', 'asia', 'Etc/GMT-8', '04:00') returning id into v_ogame;
   insert into public.stamina_meters (user_id, game_id, name, cap, minutes_per_point, current_value, preset_key)

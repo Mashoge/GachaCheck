@@ -70,6 +70,32 @@ and rolls everything back.
 `stamina_log` (G2-4) gets one row each time a meter's value is set, written by a trigger on
 `stamina_meters` and kept for 120 days. The app only reads it.
 
+## End-to-end tests
+
+`e2e/` holds browser tests (Playwright) that use the built app the way a visitor does: continue as a guest,
+add games, tick, see the weekly recap and History, leave guest mode. `e2e/security.e2e.ts` checks the
+database rules through the API, with two guests who must not see or change each other's data. They only
+ever run against a local Supabase, never the real project, and CI runs them on every push (the
+"End-to-end tests" job starts a throwaway Supabase with all migrations applied).
+
+To run them yourself (Docker Desktop must be running):
+
+```
+npx supabase start
+npx supabase status -o env
+```
+
+Copy `API_URL`, `ANON_KEY` and `SERVICE_ROLE_KEY` from that output into `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for this terminal (these are the local
+stack's keys, not your project's), then:
+
+```
+npx playwright install chromium
+npm run build
+npm run e2e
+npx supabase stop
+```
+
 ## Weekly recap
 
 "Last week" on Today (`src/components/WeekRecap.tsx`, numbers from `src/lib/weekRecap.ts`) shows for three

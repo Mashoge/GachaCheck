@@ -47,6 +47,56 @@ jobs:
       - name: Build production app
         run: npm run build
 
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      # A throwaway Supabase on this runner with every migration applied. It never touches the real
+      # project and needs no secrets; it is gone when the job ends.
+      - name: Start a local Supabase
+        run: npx supabase start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,postgres-meta,supavisor
+
+      - name: Point the app and tests at it
+        run: |
+          eval "$(npx supabase status -o env)"
+          {
+            echo "VITE_SUPABASE_URL=$API_URL"
+            echo "VITE_SUPABASE_PUBLISHABLE_KEY=${ANON_KEY:-$PUBLISHABLE_KEY}"
+            echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY:-$SECRET_KEY}"
+          } >> "$GITHUB_ENV"
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Build the app for the local Supabase
+        run: npm run build
+
+      - name: Run end-to-end tests
+        run: npm run e2e
+
+      - name: Keep the report when something fails
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
   collector:
     name: Collector tests
     runs-on: ubuntu-latest
