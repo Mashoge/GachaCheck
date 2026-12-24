@@ -10,7 +10,11 @@ Genshin **Real-Time Notes** on HoYoLAB and sends GachaCheck:
 - your **Realm Currency**, its cap and when it will be full. It shows as its own meter on the Genshin page
   and pings before it caps, like Resin;
 - your **expeditions** (how many are out, and when the last one is back) and the **Parametric
-  Transformer** (when it's ready). Both show on Today and the Genshin page, with a Discord ping when ready.
+  Transformer** (when it's ready). Both show on Today and the Genshin page, with a Discord ping when ready;
+- your **Archon Quest** in progress. The Story panel moves forward to it by itself (never back), and when
+  HoYoLAB shows a new act GachaCheck's list doesn't have yet, the panel shows it as "Now" anyway;
+- every 3 hours (and on every run by hand), your **exploration** per region from the Battle Chronicle.
+  Those regions fill in on the Story panel; the ones HoYoLAB doesn't list stay yours to type.
 
 A value that hasn't changed since the last update isn't saved again, so a full meter pings once, not
 every 15 minutes. Nothing else is sent, and it never touches the game. The helper runs from this folder,

@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto'
 
 // HoYoLAB's Real-Time Notes for Genshin, on the overseas (HoYoLAB) servers
 export const NOTES_URL = 'https://bbs-api-os.hoyolab.com/game_record/genshin/api/dailyNote'
+/** G2-15: the Battle Chronicle summary, which has exploration per region. */
+export const INDEX_URL = 'https://bbs-api-os.hoyolab.com/game_record/genshin/api/index'
 // The request signature the HoYoLAB website uses (overseas), as used by open-source tools such as
 // genshin.py. HoYoLAB can change it; if it does, requests are refused and the helper says so.
 export const DS_SALT = '6s25p5ox5y14umn1p61aqyyvbvvl3lrt'
@@ -49,7 +51,16 @@ export function cookieHeader({ ltuid_v2, ltoken_v2, ltmid_v2 }) {
 
 /** The request for your notes: address and headers, signed like the HoYoLAB website. */
 export function notesRequest(config, seconds, letters) {
-  const url = `${NOTES_URL}?role_id=${encodeURIComponent(config.uid)}&server=${serverFor(config.uid)}`
+  return recordRequest(NOTES_URL, config, seconds, letters)
+}
+
+/** G2-15: the request for your Battle Chronicle summary (exploration), signed the same way. */
+export function indexRequest(config, seconds, letters) {
+  return recordRequest(INDEX_URL, config, seconds, letters)
+}
+
+function recordRequest(base, config, seconds, letters) {
+  const url = `${base}?role_id=${encodeURIComponent(config.uid)}&server=${serverFor(config.uid)}`
   return {
     url,
     headers: {
@@ -84,7 +95,39 @@ export function syncFromNotes(data) {
     resin, maxResin: Number(data?.max_resin) || null, fullIn, finished, total, claimed,
     commissions: total > 0 && finished >= total && claimed,
     ...extrasFromNotes(data),
+    story: storyFromNotes(data),
   }
+}
+
+/**
+ * G2-15: your Archon Quests as the notes show them (the ones in progress, with their act and title), and
+ * whether every main quest is done. Null when the notes don't have them or Archon Quests aren't open yet.
+ */
+export function storyFromNotes(data) {
+  const p = data?.archon_quest_progress
+  if (!p || typeof p !== 'object' || p.is_open_archon_quest === false) return null
+  const text = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '')
+  const quests = (Array.isArray(p.list) ? p.list : []).slice(0, 20)
+    .map((q) => ({ num: text(q?.chapter_num, 80), title: text(q?.chapter_title, 120), status: text(q?.status, 40) }))
+    .filter((q) => q.title)
+  return { quests, all_main_done: Boolean(p.is_finish_all_mainline) }
+}
+
+/**
+ * G2-15: exploration per region from the Battle Chronicle summary, as percents with one decimal
+ * (HoYoLAB sends tenths: 890 is 89.0%). Only the regions themselves, not their parts.
+ */
+export function explorationFromIndex(data) {
+  const list = Array.isArray(data?.world_explorations) ? data.world_explorations : []
+  const out = {}
+  for (const r of list) {
+    if (r?.parent_id || typeof r?.name !== 'string' || !r.name.trim()) continue
+    const n = Number(r.exploration_percentage)
+    if (!Number.isFinite(n) || n < 0) continue
+    if (Object.keys(out).length >= 30) break
+    out[r.name.trim().slice(0, 60)] = Math.min(100, Math.round(n) / 10)
+  }
+  return Object.keys(out).length > 0 ? out : null
 }
 
 const whole = (v) => {
@@ -126,6 +169,9 @@ export function syncBody(helperKey, sync) {
     p_expeditions_out: sync.expeditionsOut ?? null, p_expeditions_max: sync.expeditionsMax ?? null,
     p_expeditions_back: sync.expeditionsBack ?? null, p_expeditions_in: sync.expeditionsIn ?? null,
     p_transformer_in: sync.transformerIn ?? null,
+    // G2-15: only when there's something, so a GachaCheck without them yet still takes the rest
+    ...(sync.story ? { p_story: sync.story } : {}),
+    ...(sync.exploration ? { p_exploration: sync.exploration } : {}),
   }
 }
 
@@ -174,6 +220,14 @@ export function summary(sync, result) {
       : `expeditions ${sync.expeditionsBack ?? 0}/${sync.expeditionsOut} back${sync.expeditionsIn ? `, all in ${duration(sync.expeditionsIn).replace(' (full)', '')}` : ''}`)
   }
   if (sync.transformerIn != null) parts.push(sync.transformerIn === 0 ? 'Transformer ready' : `Transformer in ${duration(sync.transformerIn)}`)
+  if (sync.story) {
+    const now = sync.story.quests.find((q) => !/finish|not.?open|lock/i.test(q.status))
+    parts.push(now ? `story ${now.num ? `${now.num}, ` : ''}${now.title}` : sync.story.all_main_done ? 'story caught up' : 'no Archon Quest in progress')
+  }
+  if (sync.exploration) {
+    const n = Object.keys(sync.exploration).length
+    parts.push(`exploration of ${n} region${n === 1 ? '' : 's'}`)
+  }
   return `${parts.join('; ')}.`
 }
 
@@ -305,6 +359,14 @@ export function encodeCommand(script) {
 /** The scheduled task looks for games every 5 minutes, but asks HoYoLAB only every 15 (STA-9). */
 export const TICK_MINUTES = 5
 export const SYNC_MINUTES = 15
+
+/** G2-15: exploration changes slowly (and HoYoLAB updates it about hourly), so it's read every 3 hours. */
+export const EXPLORE_HOURS = 3
+
+export function exploreDue(lastIso, now) {
+  const last = lastIso ? Date.parse(lastIso) : NaN
+  return Number.isNaN(last) || now.getTime() - last >= EXPLORE_HOURS * 3600_000 - 5 * 60_000
+}
 
 /** Whether a scheduled tick should also read HoYoLAB: when the last read is 15 minutes old (a little early is fine). */
 export function syncDue(lastSyncIso, now) {

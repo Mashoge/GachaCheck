@@ -1,9 +1,10 @@
 // STO-1: each game's story steps and the things you can explore, for the Story panel on its game page.
 // Lists checked Nov 30, 2026 against each game's own screens and official notes:
-//   Genshin: HoYoverse's 7.2 update notes (Chapter VII Acts I–VI)
+//   Genshin: HoYoverse's 7.3 update notes (Chapter VII Acts I–VIII; Acts VII–VIII added Dec 24, 2026)
 //   WuWa:    the wiki's Chapter IV act list (Acts I–V with two segues)
 //   NTE:     the in-game Quest Review (the 1.0 chapters) and Hotta's version posts (1.1–1.5)
-// When a game adds an act, add a step at the end: saved places are kept by key, so nobody loses theirs.
+// When a game adds an act, add a step at the end: saved places are kept by key, so nobody loses theirs, and
+// anyone who was caught up moves on to the new act (they were caught up to a step, see lib/story.ts).
 // Original names and order only; no game art or icons.
 
 export type StoryStep = {
@@ -29,6 +30,8 @@ export type GameStory = {
   explore: ExploreItem[]
   /** A running event that rewards finishing some steps early, e.g. Genshin's Archon Quest bonus. */
   bonus?: { event: RegExp; steps: string[] }
+  /** The last step when "caught up" was still saved without saying to which step (before Dec 24, 2026). */
+  legacyEnd: string
 }
 
 const WUWA_PARTS = ['Supply Chests', 'Resonance Beacons', 'Area Quests']
@@ -47,13 +50,16 @@ export const STORIES: Record<string, GameStory> = {
           { key: 'g7-4', label: 'IV', name: 'A Rekviem for the Underworld' },
           { key: 'g7-5', label: 'V', name: 'Hour of Ruin' },
           { key: 'g7-6', label: 'VI', name: 'A Yesterday Sent From Beyond' },
+          { key: 'g7-7', label: 'VII', name: 'To a Dawn Unstained' },
+          { key: 'g7-8', label: 'VIII', name: 'The World She Loves' },
         ],
       },
     ],
     exploreLabel: 'Exploration',
     explore: ['Mondstadt', 'Liyue', 'Inazuma', 'Sumeru', 'Fontaine', 'Natlan', 'Nod-Krai', 'Snezhnaya'].map((name) => ({ name })),
-    // The bonus window for Acts V–VI: the collector lists it under the act's own name
-    bonus: { event: /^(hour of ruin|archon quest bonus)\b/i, steps: ['g7-5', 'g7-6'] },
+    // The bonus window for Acts VII–VIII (until Jan 26, 2027): the collector lists it under Act VIII's name
+    bonus: { event: /^(the world she loves|archon quest bonus)\b/i, steps: ['g7-7', 'g7-8'] },
+    legacyEnd: 'g7-6',
   },
   wuwa: {
     stepWord: 'Act',
@@ -74,6 +80,7 @@ export const STORIES: Record<string, GameStory> = {
     ],
     exploreLabel: 'Exploration',
     explore: ['Huanglong', 'The Black Shores', 'Rinascita', 'Roya Frostlands'].map((name) => ({ name, parts: WUWA_PARTS })),
+    legacyEnd: 'w4-5',
   },
   nte: {
     stepWord: 'Episode',
@@ -97,5 +104,6 @@ export const STORIES: Record<string, GameStory> = {
     ],
     exploreLabel: 'Index',
     explore: ['Characters', 'Anomalies', 'City Life', 'Glossaries', 'Arc'].map((name) => ({ name })),
+    legacyEnd: 'n-15',
   },
 }

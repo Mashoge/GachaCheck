@@ -259,6 +259,7 @@ export type Database = {
         Row: {
           exploration: Json
           game_id: string
+          hoyolab: Json | null
           status: string
           step_key: string | null
           updated_at: string
@@ -267,6 +268,7 @@ export type Database = {
         Insert: {
           exploration?: Json
           game_id: string
+          hoyolab?: Json | null
           status?: string
           step_key?: string | null
           updated_at?: string
@@ -275,6 +277,7 @@ export type Database = {
         Update: {
           exploration?: Json
           game_id?: string
+          hoyolab?: Json | null
           status?: string
           step_key?: string | null
           updated_at?: string
@@ -756,6 +759,8 @@ export type Database = {
           p_expeditions_out?: number | null; p_expeditions_max?: number | null
           p_expeditions_back?: number | null; p_expeditions_in?: number | null
           p_transformer_in?: number | null
+          // G2-15: Archon Quest progress and exploration
+          p_story?: Json | null; p_exploration?: Json | null
         }
         Returns: Json
       }

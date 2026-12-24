@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { GameStory } from '../../data/story'
 import { STORY_PANEL_ID, type GameStoryState } from './useGameStory'
-import { amountChars, explorationSummary, formatAmount, nextStep, parseAmount, partKey, ratioOf, trackFor, type Amount, type StoryRow, type TrackNode } from '../../lib/story'
+import { amountChars, explorationSummary, formatAmount, matchExploration, nextStep, parseAmount, partKey, ratioOf, storyFromHoyolab, trackFor, type Amount, type StoryRow, type TrackNode } from '../../lib/story'
 import { formatDuration, formatWhen } from '../../lib/time'
 import type { EventRow } from '../../lib/today'
 import { Button, cx } from '../../components/ui'
@@ -18,7 +18,8 @@ export function StoryJump({ state }: { state: GameStoryState }) {
   if (!story || row === undefined || row?.status === 'off') return null
   const track = row ? trackFor(story, row.step_key) : null
   const now = track?.now ?? null
-  const value = !track ? 'Set up' : track.caughtUp ? 'Caught up' : !now ? 'Not started' : now.minor ? 'Segue' : `${story.stepWord} ${now.label}`
+  const newer = row && track?.caughtUp ? storyFromHoyolab(story, row.step_key, row.hoyolab).unknown : null
+  const value = !track ? 'Set up' : newer ? 'New act' : track.caughtUp ? 'Caught up' : !now ? 'Not started' : now.minor ? 'Segue' : `${story.stepWord} ${now.label}`
   const go = () => {
     const el = document.getElementById(STORY_PANEL_ID)
     if (!el) return
@@ -74,6 +75,11 @@ export default function StoryPanel({ state, presetId, events, now }: { state: Ga
   }
 
   const track = trackFor(story, row.step_key)
+  // G2-15: an act HoYoLAB shows you on that isn't in this list yet (a new version): shown as "Now" once
+  // you're caught up, so the panel keeps up before the list does
+  const newer = storyFromHoyolab(story, row.step_key, row.hoyolab).unknown
+  const ahead = track.caughtUp && newer
+  const storyAt = row.hoyolab?.story_at ? new Date(row.hoyolab.story_at) : null
   const bonus = story.bonus && track.now && story.bonus.steps.includes(track.now.key)
     ? events.find((e) => story.bonus!.event.test(e.name))
     : undefined
@@ -99,13 +105,19 @@ export default function StoryPanel({ state, presetId, events, now }: { state: Ga
 
         <div className="mt-4 flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="gc-label">{track.caughtUp ? 'Caught up' : track.notStarted ? 'Not started' : 'Now'}</p>
+            <p className="gc-label">{ahead ? 'Now' : track.caughtUp ? 'Caught up' : track.notStarted ? 'Not started' : 'Now'}</p>
             <p className="gc-story-name font-display text-lg font-semibold leading-snug">
-              {track.now?.name ?? (track.caughtUp ? 'New acts will appear here' : 'Still on earlier chapters')}
+              {ahead ? newer.title : track.now?.name ?? (track.caughtUp ? 'New acts will appear here' : 'Still on earlier chapters')}
             </p>
+            {ahead && newer.num && <p className="gc-story-meta mt-0.5 text-xs">{newer.num}, new in this version</p>}
             {bonus && (
               <p className="gc-story-meta mt-0.5 text-xs" title={`Ends ${formatWhen(new Date(bonus.ends_at), now)}`}>
                 Bonus rewards end in {formatDuration(new Date(bonus.ends_at).getTime() - now.getTime())}
+              </p>
+            )}
+            {storyAt && !editing && (
+              <p className="mt-1 text-xs text-muted" title={formatWhen(storyAt, now)}>
+                Kept up from HoYoLAB, {formatDuration(Math.max(60_000, now.getTime() - storyAt.getTime()))} ago
               </p>
             )}
             {editing && <p className="mt-1 text-xs text-muted">Tap the step you're on now.</p>}
@@ -122,7 +134,7 @@ export default function StoryPanel({ state, presetId, events, now }: { state: Ga
         {error && <p className="mt-2 text-xs text-urgent">{error}</p>}
       </div>
 
-      <Explore story={story} row={row} editing={editing} onSave={(exploration) => save({ ...row, exploration })} />
+      <Explore story={story} row={row} editing={editing} now={now} onSave={(exploration) => save({ ...row, exploration })} />
       <p className="sr-only" aria-live="polite">{track.now ? `Now: ${track.now.name}` : ''}</p>
     </Panel>
   )
@@ -156,8 +168,11 @@ function StoryNode({ node, editing, onPick }: { node: TrackNode; editing: boolea
   )
 }
 
-function Explore({ story, row, editing, onSave }: { story: GameStory; row: StoryRow; editing: boolean; onSave: (next: StoryRow['exploration']) => void }) {
+function Explore({ story, row, editing, now, onSave }: { story: GameStory; row: StoryRow; editing: boolean; now: Date; onSave: (next: StoryRow['exploration']) => void }) {
   const values = row.exploration
+  // G2-15: the regions HoYoLAB reports are kept to its numbers, so they aren't typed in
+  const synced = new Set(Object.keys(row.hoyolab?.exploration ? matchExploration(story, row.hoyolab.exploration) : {}))
+  const exploredAt = synced.size > 0 && row.hoyolab?.explored_at ? new Date(row.hoyolab.explored_at) : null
   const { open, done, unset } = explorationSummary(story, values)
   const set = (key: string, a: Amount | null) => {
     const next = { ...values }
@@ -170,11 +185,13 @@ function Explore({ story, row, editing, onSave }: { story: GameStory; row: Story
     return (
       <div className="-mx-4 border-t border-line px-4 py-3">
         <p className="gc-label mb-1">{story.exploreLabel}</p>
-        <p className="mb-2 text-xs text-muted">As the game shows it: 86, 86% or 77/91. Leave empty to skip.</p>
+        <p className="mb-2 text-xs text-muted">
+          As the game shows it: 86, 86% or 77/91. Leave empty to skip.{synced.size > 0 && ' Regions from HoYoLAB update by themselves.'}
+        </p>
         <ul className="flex flex-col gap-2">
           {story.explore.map((item) => (
             <li key={item.name}>
-              <AmountField label={item.name} value={values[item.name]} onSave={(a) => set(item.name, a)} />
+              <AmountField label={item.name} value={values[item.name]} locked={synced.has(item.name)} onSave={(a) => set(item.name, a)} />
               {/* The breakdown only for a region you're still exploring: a finished one needs none */}
               {item.parts && values[item.name] && ratioOf(values[item.name]) < 1 && (
                 <ul className="gc-story-sub mt-1.5 ml-1 flex flex-col gap-1.5 border-l pl-3">
@@ -196,7 +213,9 @@ function Explore({ story, row, editing, onSave }: { story: GameStory; row: Story
     <div className="-mx-4 border-t border-line px-4 py-3">
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <p className="gc-label">{story.exploreLabel}</p>
-        {unset > 0 && <span className="text-xs text-muted">{unset} not set</span>}
+        {exploredAt
+          ? <span className="text-xs text-muted" title={formatWhen(exploredAt, now)}>From HoYoLAB, {formatDuration(Math.max(60_000, now.getTime() - exploredAt.getTime()))} ago{unset > 0 && `, ${unset} not set`}</span>
+          : unset > 0 && <span className="text-xs text-muted">{unset} not set</span>}
       </div>
       <ul className="flex flex-col gap-2.5">
         {open.map(({ name, amount }) => {
@@ -240,7 +259,7 @@ function Bar({ label, amount }: { label: string; amount: Amount }) {
 }
 
 /** A label and a small box; saves on Enter or when you leave it, and says so if it can't read the number. */
-function AmountField({ label, value, onSave, small }: { label: string; value?: Amount; onSave: (a: Amount | null) => void; small?: boolean }) {
+function AmountField({ label, value, onSave, small, locked }: { label: string; value?: Amount; onSave: (a: Amount | null) => void; small?: boolean; locked?: boolean }) {
   const shown = value ? formatAmount(value) : ''
   const [text, setText] = useState(shown)
   const [bad, setBad] = useState(false)
@@ -250,6 +269,18 @@ function AmountField({ label, value, onSave, small }: { label: string; value?: A
     if (a === undefined) return setBad(true)
     setBad(false)
     onSave(a)
+  }
+  // G2-15: a region HoYoLAB reports isn't typed in; its number is shown as it came
+  if (locked) {
+    return (
+      <p className={cx('flex items-center justify-between gap-3', small ? 'text-xs text-muted' : 'text-sm')}>
+        <span className="min-w-0 truncate">{label}</span>
+        <span className="flex h-8 items-center gap-2 tabular-nums">
+          <span className="text-xs text-muted">HoYoLAB</span>
+          <span className="w-12 text-right">{shown || '—'}</span>
+        </span>
+      </p>
+    )
   }
   return (
     <>

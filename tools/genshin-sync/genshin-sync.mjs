@@ -26,7 +26,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import {
   explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary, syncBody, syncFromNotes, taskCommand, taskSettingsScript, TASK_NAME,
-  closedGames, DEFAULT_APP_URL, encodeCommand, playedToast, runningGames, WATCHED_GAMES, toastScript, syncDue, SYNC_MINUTES, TICK_MINUTES,
+  closedGames, DEFAULT_APP_URL, encodeCommand, playedToast, runningGames, WATCHED_GAMES, toastScript, syncDue, SYNC_MINUTES, TICK_MINUTES, exploreDue, explorationFromIndex, indexRequest,
 } from './lib.mjs'
 
 const SCRIPT = fileURLToPath(import.meta.url)
@@ -139,6 +139,17 @@ async function readNotes(config) {
   const problem = explainRetcode(body.retcode, body.message)
   if (problem) throw new Error(problem)
   return syncFromNotes(body.data)
+}
+
+/** G2-15: exploration per region. Optional: if HoYoLAB won't give it, the rest still syncs. */
+async function readExploration(config) {
+  const { url, headers } = indexRequest(config)
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) })
+  const body = await res.json().catch(() => null)
+  if (!body) throw new Error(`HoYoLAB answered ${res.status} without data.`)
+  const problem = explainRetcode(body.retcode, body.message)
+  if (problem) throw new Error(problem)
+  return explorationFromIndex(body.data)
 }
 
 async function sendToGachaCheck(config, sync) {
@@ -258,7 +269,9 @@ Your HoYoLAB cookies. They stay on this PC and are sent only to HoYoLAB. Never p
 }
 
 async function test() {
-  const sync = await readNotes(loadConfig())
+  const config = loadConfig()
+  const sync = await readNotes(config)
+  try { sync.exploration = await readExploration(config) } catch (e) { console.log(`Exploration: ${e instanceof Error ? e.message : e}`) }
   console.log(`From HoYoLAB: ${summary(sync, {}).replace(/ \(unknown\)/, '')}`)
   console.log(sync.commissions ? 'GachaCheck would tick Daily commissions.' : 'GachaCheck would not tick commissions yet.')
   console.log('Nothing was sent to GachaCheck.')
@@ -272,15 +285,23 @@ async function run({ scheduled = false } = {}) {
     log(`WARN  watching for WuWa/NTE: ${e instanceof Error ? e.message : e}`)
   }
   // STA-9: the task runs every 5 minutes to catch short game sessions; HoYoLAB is still asked every 15
-  if (scheduled) {
-    let last = null
-    try { last = JSON.parse(readFileSync(LAST_SYNC, 'utf8')).at ?? null } catch { /* never synced */ }
-    if (!syncDue(last, new Date())) return
-  }
+  let last = {}
+  try { last = JSON.parse(readFileSync(LAST_SYNC, 'utf8')) ?? {} } catch { /* never synced */ }
+  if (scheduled && !syncDue(last.at ?? null, new Date())) return
   const sync = await readNotes(config)
+  // G2-15: exploration every few hours (and on every run by hand)
+  let exploredAt = last.exploredAt ?? null
+  if (!scheduled || exploreDue(exploredAt, new Date())) {
+    try {
+      sync.exploration = await readExploration(config)
+      exploredAt = new Date().toISOString()
+    } catch (e) {
+      log(`WARN  exploration: ${e instanceof Error ? e.message : e}`)
+    }
+  }
   const result = await sendToGachaCheck(config, sync)
   mkdirSync(HOME, { recursive: true })
-  writeFileSync(LAST_SYNC, JSON.stringify({ at: new Date().toISOString() }))
+  writeFileSync(LAST_SYNC, JSON.stringify({ at: new Date().toISOString(), exploredAt }))
   console.log(log(`OK  ${summary(sync, result)}`))
 }
 

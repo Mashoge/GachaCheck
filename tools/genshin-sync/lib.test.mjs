@@ -4,6 +4,7 @@ import {
   cookieHeader, duration, dynamicSecret, explainRetcode, maskSecret, notesRequest, pickCookies, readEnv, serverFor, summary,
   syncBody, syncFromNotes, syncDue, taskCommand, taskSettingsScript, DS_SALT,
   closedGames, encodeCommand, playedToast, runningGames, toastScript,
+  explorationFromIndex, exploreDue, indexRequest, storyFromNotes,
 } from './lib.mjs'
 
 describe('serverFor', () => {
@@ -200,5 +201,56 @@ describe('extras from HoYoLAB (G2-14)', () => {
   it('says all of it in the log line', () => {
     const line = summary(syncFromNotes(fullNotes), { commissions: 'already', bosses: 'not_done' })
     expect(line).toBe('Resin 45/200, full in 20h 33m; commissions 4/4, bonus claimed (already ticked); boss discounts left 1/3; Realm Currency 1050/2400, full in 1d 20h; expeditions 2/5 back, all in 1h 21m; Transformer in 6d 1h.')
+  })
+})
+
+describe('story and exploration from HoYoLAB (G2-15)', () => {
+  const progress = {
+    list: [{ status: 'StatusOngoing', chapter_num: 'Chapter VII: Act VII', chapter_title: 'To a Dawn Unstained', id: 1, chapter_type: 1 }],
+    is_open_archon_quest: true, is_finish_all_mainline: false, is_finish_all_interchapter: false,
+  }
+
+  it('reads the Archon Quests in progress from the notes', () => {
+    expect(storyFromNotes({ archon_quest_progress: progress })).toEqual({
+      quests: [{ num: 'Chapter VII: Act VII', title: 'To a Dawn Unstained', status: 'StatusOngoing' }], all_main_done: false,
+    })
+    expect(storyFromNotes({ archon_quest_progress: { list: [], is_open_archon_quest: true, is_finish_all_mainline: true } })).toEqual({ quests: [], all_main_done: true })
+  })
+
+  it('sends nothing when the notes have no quests, or they are not open yet', () => {
+    expect(storyFromNotes({})).toBeNull()
+    expect(storyFromNotes({ archon_quest_progress: { ...progress, is_open_archon_quest: false } })).toBeNull()
+  })
+
+  it('reads exploration per region as percents, leaving out the parts of regions', () => {
+    expect(explorationFromIndex({
+      world_explorations: [
+        { id: 1, parent_id: 0, name: 'Mondstadt', exploration_percentage: 1000 },
+        { id: 2, parent_id: 0, name: 'Nod-Krai', exploration_percentage: 724 },
+        { id: 3, parent_id: 2, name: 'Some Island', exploration_percentage: 300 },
+        { id: 4, name: 'Natlan', exploration_percentage: 'x' },
+      ],
+    })).toEqual({ Mondstadt: 100, 'Nod-Krai': 72.4 })
+    expect(explorationFromIndex({})).toBeNull()
+  })
+
+  it('reads exploration every 3 hours', () => {
+    const now = new Date('2026-12-24T12:00:00Z')
+    expect(exploreDue(null, now)).toBe(true)
+    expect(exploreDue('2026-12-24T10:00:00Z', now)).toBe(false)
+    expect(exploreDue('2026-12-24T09:00:00Z', now)).toBe(true)
+  })
+
+  it('asks the Battle Chronicle summary for the same UID and server', () => {
+    const r = indexRequest({ uid: '812345678', cookies: { ltuid_v2: '1', ltoken_v2: 't' } }, 1700000000, 'abcdef')
+    expect(r.url).toBe('https://bbs-api-os.hoyolab.com/game_record/genshin/api/index?role_id=812345678&server=os_asia')
+  })
+
+  it('sends them only when there are some, and says so in the log line', () => {
+    const sync = { ...syncFromNotes({ ...fullNotes, archon_quest_progress: progress }), exploration: { Mondstadt: 100 } }
+    expect(syncBody('gcs_x', sync)).toMatchObject({ p_story: { all_main_done: false }, p_exploration: { Mondstadt: 100 } })
+    const bare = syncBody('gcs_x', syncFromNotes({ current_resin: 1 }))
+    expect('p_story' in bare || 'p_exploration' in bare).toBe(false)
+    expect(summary(sync, {})).toContain('story Chapter VII: Act VII, To a Dawn Unstained; exploration of 1 region.')
   })
 })
