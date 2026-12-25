@@ -412,6 +412,36 @@ export type Database = {
       }
       // Added by hand to match migration 20261120100000_sync_keys.sql (STA-5). Signed-in users may read
       // these columns of their own keys and delete them; the fingerprint (key_hash) is never readable.
+      play_sessions: {
+        Row: {
+          activities: string[]
+          created_at: string
+          ended_at: string
+          game_id: string
+          id: string
+          started_at: string
+          user_id: string
+        }
+        Insert: {
+          activities?: string[]
+          created_at?: string
+          ended_at: string
+          game_id: string
+          id?: string
+          started_at: string
+          user_id?: string
+        }
+        Update: {
+          activities?: string[]
+          created_at?: string
+          ended_at?: string
+          game_id?: string
+          id?: string
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       sync_keys: {
         Row: {
           created_at: string

@@ -116,14 +116,14 @@ export const formatFull = (ms: number) => {
 
 export const LOG_DAYS = 56 // eight weeks, like History
 
-/** This game's stamina log for the last eight weeks (the database keeps 120 days). */
-export async function loadStaminaLog(meterIds: string[], now: Date): Promise<LogRow[]> {
+/** These meters' stamina log for the last eight weeks, or as many days as asked (the database keeps 120 days). */
+export async function loadStaminaLog(meterIds: string[], now: Date, days = LOG_DAYS): Promise<LogRow[]> {
   if (meterIds.length === 0) return []
   const { data, error } = await supabase
     .from('stamina_log')
     .select('meter_id, value, cap, minutes_per_point, recorded_at')
     .in('meter_id', meterIds)
-    .gte('recorded_at', new Date(now.getTime() - LOG_DAYS * 86_400_000).toISOString())
+    .gte('recorded_at', new Date(now.getTime() - days * 86_400_000).toISOString())
     .order('recorded_at')
     .limit(5000)
   if (error) throw error

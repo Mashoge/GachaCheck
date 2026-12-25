@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import SpendPrompt from '../components/SpendPrompt'
 import { MeterQuick } from '../components/MeterQuick'
@@ -25,6 +25,10 @@ import { rightNow } from '../lib/rightNow'
 import { RightNowLine } from '../components/RightNowLine'
 import { DoNext } from '../components/DoNext'
 import { GamePicker } from '../components/GamePicker'
+import { SessionPrompt } from '../components/SessionPrompt'
+import { useSessions } from '../lib/useSessions'
+import { offPattern, sessionToAsk } from '../lib/sessions'
+import { clockLabel, learnRoutine, MIN_ROUTINE_DAYS, minutesOfDay } from '../lib/routine'
 
 // STA-7: how long a spend from a Today card can be undone
 const UNDO_MS = 8000
@@ -113,6 +117,32 @@ export default function TodayPage() {
   const progress = today?.dailyProgress
   const headline = today ? rightNow(today.cards, today.attention, now) : null
 
+  // G2-12: ask what I did in my last session, once it's over, and note a game I'd usually have started by now
+  const meterIds = (data?.games ?? []).flatMap((g) => g.stamina_meters.map((m) => m.id))
+  const { sessions, log, save: saveSession, error: sessionError } = useSessions(meterIds, true)
+  const minute = Math.floor(now.getTime() / 60_000)
+  const askSession = useMemo(() => {
+    if (!data || !sessions) return null
+    return sessionToAsk(data.games.map((g) => ({
+      gameId: g.id, presetId: g.preset_id, name: g.name,
+      ticks: g.tasks.flatMap((t) => (data.completions.get(t.id) ?? []).map((c) => new Date(c.at))),
+      log: log.filter((r) => g.stamina_meters.some((m) => m.id === r.meter_id)),
+    })), sessions, new Date(minute * 60_000))
+  }, [data, sessions, log, minute])
+  const hour = Math.floor(minute / 60)
+  const routines = useMemo(() => (data ? data.games.map((g) => ({ g, r: learnRoutine(g.tasks, data.completions, clockOf(g), new Date(hour * 3_600_000)) })) : []), [data, hour])
+  const usualNote = today && data ? offPattern(routines.map(({ g, r }) => {
+    const card = today.cards.find((c) => c.id === g.id)
+    const dayStart = dailyPeriod(clockOf(g), now).start.getTime()
+    return {
+      name: g.name,
+      usualStart: r.days >= MIN_ROUTINE_DAYS && r.steps.length >= 2 ? r.steps[0].minutes : null,
+      tickedToday: g.tasks.some((t) => (data.completions.get(t.id) ?? []).some((c) => Date.parse(c.at) >= dayStart)),
+      resting: card?.skipped ?? false,
+      dailiesLeft: card ? card.dailyTotal - card.dailyDone : 0,
+    }
+  }), minutesOfDay(now)) : null
+
   // From the PC helper's "Played WuWa?" notification: /?set=wuwa opens that game's Set box once the data is in
   // (the box focuses itself, which scrolls it into view); the link is then tidied away
   const [params, setParams] = useSearchParams()
@@ -155,6 +185,11 @@ export default function TodayPage() {
           </span>
         </div>
         {headline && !showPicker && <RightNowLine state={headline} />}
+        {usualNote && !showPicker && (
+          <p className="gc-usual-note text-sm text-muted">
+            No {usualNote.name} yet today. You usually start around {clockLabel(usualNote.usualStart)}.
+          </p>
+        )}
       </header>
 
       {/* UX-4: one home for each thing. Daily progress lives in Do next's header; reset times in its rows */}
@@ -168,6 +203,15 @@ export default function TodayPage() {
           {/* UX-13: the left column is what you do; the right column is what's coming (Coming up, and Week
               ends on the last day of the week) */}
           <div className="flex min-w-0 flex-col gap-6">
+            {askSession && (
+              <SessionPrompt
+                key={`${askSession.gameId}:${askSession.start.getTime()}`}
+                session={askSession}
+                icon={icons[askSession.gameId]}
+                onAnswer={(s) => void saveSession(s)}
+                error={sessionError}
+              />
+            )}
             <DoNext
               data={data}
               now={now}

@@ -31,6 +31,11 @@ test('a guest can only see and change their own data', async () => {
   expect(tick.error).not.toBeNull()
   const add = await b.from('tasks').insert({ game_id: game!.id, title: 'Sneaky', frequency: 'daily' })
   expect(add.error).not.toBeNull()
+  // G2-12: nor answer "What did you do?" for A's game, nor read A's answers
+  const now = new Date().toISOString()
+  expect((await a.from('play_sessions').insert({ game_id: game!.id, started_at: now, ended_at: now, activities: ['Story'] })).error).toBeNull()
+  expect((await b.from('play_sessions').insert({ game_id: game!.id, started_at: new Date(Date.now() - 60_000).toISOString(), ended_at: now })).error).not.toBeNull()
+  expect((await b.from('play_sessions').select('id')).data).toEqual([])
 
   // Nobody writes the stamina log directly
   const log = await a.from('stamina_log').insert({ user_id: sa.user!.id, meter_id: game!.id, value: 1, cap: 1, minutes_per_point: 1, recorded_at: new Date().toISOString() })

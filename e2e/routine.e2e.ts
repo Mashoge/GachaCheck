@@ -36,3 +36,32 @@ test('learns the order I tick dailies in and orders the checklist that way', asy
   const order = [...after!].sort((a, b) => a.sort_order - b.sort_order).map((t) => t.id)
   expect(order).toEqual(mine.map((t) => t.id))
 })
+
+test('asks once what I did in a session that just ended', async ({ page }) => {
+  await startAsGuest(page)
+  await page.locator('article').filter({ hasText: 'Wuthering Waves' }).getByRole('button', { name: 'Add' }).click()
+  await page.getByRole('button', { name: 'Go to Today' }).click()
+  await expect(page.locator('[data-game="wuwa"]').first()).toBeVisible()
+
+  const id = await guestId(page)
+  const { data: game } = await admin.from('games').select('id, tasks(id, frequency, category, hidden)').eq('user_id', id).eq('preset_id', 'wuwa').single()
+  const dailies = game!.tasks.filter((t) => t.frequency === 'daily' && t.category === 'routine' && !t.hidden).slice(0, 2)
+  // Two ticks, 70 and 55 minutes ago: a session that's over
+  const at = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
+  expect((await admin.from('completions').insert(dailies.map((t, i) => ({
+    user_id: id, task_id: t.id, period_start: at(240), completed_at: at(70 - i * 15),
+  })))).error).toBeNull()
+
+  await page.reload()
+  const ask = page.getByRole('region', { name: 'What did you do in Wuthering Waves?' })
+  await expect(ask).toBeVisible()
+  await expect(ask.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await ask.getByRole('button', { name: 'Echoes' }).click()
+  await ask.getByRole('button', { name: 'Save' }).click()
+  await expect(ask).toBeHidden()
+
+  await expect.poll(async () => (await admin.from('play_sessions').select('activities').eq('game_id', game!.id)).data).toEqual([{ activities: ['Echoes'] }])
+  await page.reload()
+  await expect(page.locator('[data-game="wuwa"]').first()).toBeVisible()
+  await expect(ask).toBeHidden()
+})

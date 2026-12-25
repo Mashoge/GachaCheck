@@ -6,6 +6,12 @@ import { clockLabel, followsRoutine, learnRoutine, MIN_ROUTINE_DAYS, routineOrde
 import { reorderGameTasks } from '../../lib/games'
 import { messageOf } from '../../lib/errors'
 import { clockOf, type Game, type TodayData } from '../../lib/today'
+import { nudgeBefore, usualActivities } from '../../lib/sessions'
+import { useSessions } from '../../lib/useSessions'
+import { useShared } from '../../lib/useShared'
+import { reminderData } from '../../lib/reminderSettings'
+import { supabase } from '../../lib/supabase'
+import { useIsGuest } from '../../lib/guest'
 
 // G2-12, part 1: my usual routine for this game, learned from when I tick things, with one button to order
 // the checklist that way. Shown in this device's time zone.
@@ -20,6 +26,12 @@ export function RoutinePanel({ game, data, now, onChanged }: { game: Game; data:
   const [error, setError] = useState<string | null>(null)
   const [justApplied, setJustApplied] = useState(false)
   const color = COLOR[game.preset_id ?? ''] ?? 'var(--color-accent)'
+  // Part 2: what I usually do (from "What did you do?" on Today) and an evening reminder that fits my routine
+  const { sessions } = useSessions([], false)
+  const usual = sessions ? usualActivities(sessions, game.id) : null
+  const { data: reminders } = useShared(reminderData)
+  const guest = useIsGuest() // a guest gets no reminders, so there's nothing to move
+  const [nudgeBusy, setNudgeBusy] = useState(false)
 
   if (routine.days < MIN_ROUTINE_DAYS || routine.steps.length < 2) {
     return (
@@ -32,6 +44,28 @@ export function RoutinePanel({ game, data, now, onChanged }: { game: Game; data:
   }
 
   const follows = followsRoutine(game.tasks, routine)
+
+  // The evening reminder is one time for all games, in my own time zone; only suggested when this device is
+  // in that time zone too, so "around 8:05 PM" means the same thing in both
+  const settings = reminders?.settings ?? null
+  const sameZone = settings?.timezone === Intl.DateTimeFormat().resolvedOptions().timeZone
+  const nudgeNow = settings ? Number(settings.nudge_time.slice(0, 2)) * 60 + Number(settings.nudge_time.slice(3, 5)) : null
+  const suggested = nudgeBefore(routine.steps[0].minutes)
+  const offBy = nudgeNow === null ? 0 : Math.min(Math.abs(nudgeNow - suggested), 1440 - Math.abs(nudgeNow - suggested))
+  const offerNudge = !guest && !!settings && settings.nudge_enabled && sameZone && offBy >= 30
+  const moveNudge = async () => {
+    if (!settings) return
+    setNudgeBusy(true)
+    setError(null)
+    const time = `${String(Math.floor(suggested / 60)).padStart(2, '0')}:${String(suggested % 60).padStart(2, '0')}:00`
+    reminderData.change((d) => (d.settings ? { ...d, settings: { ...d.settings, nudge_time: time } } : d))
+    const { error: err } = await supabase.from('user_settings').update({ nudge_time: time }).eq('user_id', settings.user_id)
+    if (err) {
+      setError(messageOf(err))
+      await reminderData.refresh().catch(() => {})
+    }
+    setNudgeBusy(false)
+  }
   const apply = async () => {
     setBusy(true)
     setError(null)
@@ -62,6 +96,14 @@ export function RoutinePanel({ game, data, now, onChanged }: { game: Game; data:
           </ol>
         </div>
         <div className="flex flex-col gap-3">
+          {usual && usual.answered >= 2 && usual.top.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <span className="gc-label">What you usually do</span>
+              {usual.top.slice(0, 3).map((a) => (
+                <span key={a.label} className="text-sm">{a.label}: <span className="text-muted">{a.count} of {usual.answered} sessions</span></span>
+              ))}
+            </div>
+          )}
           {routine.weekly.length > 0 && (
             <div className="flex flex-col gap-1">
               <span className="gc-label">Weeklies</span>
@@ -80,6 +122,16 @@ export function RoutinePanel({ game, data, now, onChanged }: { game: Game; data:
                 </Button>
                 <p className="text-xs text-muted">Your dailies get listed in this order here and on Today. You can still change it on the Games page, under Manage tasks.</p>
               </>
+            )}
+            {offerNudge && nudgeNow !== null && (
+              <div className="flex flex-col gap-2 border-t border-line pt-3">
+                <p className="text-xs text-muted">
+                  Your evening reminder (for all games) is at {clockLabel(nudgeNow)}, and you usually start with {routine.steps[0].title} around {clockLabel(routine.steps[0].minutes)}.
+                </p>
+                <Button variant="secondary" size="sm" className="self-start" disabled={nudgeBusy} onClick={() => void moveNudge()}>
+                  Move it to {clockLabel(suggested)}
+                </Button>
+              </div>
             )}
             {error && <p className="text-xs text-urgent" role="alert">{error}</p>}
           </div>
