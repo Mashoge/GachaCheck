@@ -1,7 +1,7 @@
 import { useEffect, ViewTransition, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { supabase } from '../lib/supabase'
-import { Button, EventsIcon, GamesIcon, RemindersIcon, TodayIcon } from './ui'
+import { Button, EventsIcon, GamesIcon, RemindersIcon, TodayIcon, useConfirm } from './ui'
 import type { usePwaInstall } from '../lib/usePwaInstall'
 import { useDataSaver } from '../lib/dataSaver'
 import { forgetPictureLinks } from '../lib/characterImages'
@@ -11,6 +11,10 @@ import { forgetAppData } from '../lib/appData'
 import { LoadingCurtain } from './LoadingCurtain'
 import { AccountMenu } from './AccountMenu'
 import { OfflineBadge } from './OfflineBadge'
+import { offlineState } from '../lib/offline'
+import { liveSession } from '../lib/deviceSession'
+import { syncOfflineQueue } from '../lib/today'
+import { turnOffHere } from '../lib/push'
 import { watchTicks } from '../lib/tickMoment'
 import { leaveGuestMode, useIsGuest } from '../lib/guest'
 
@@ -28,6 +32,29 @@ export default function AppShell({ email, pwaInstall }: { email: string; pwaInst
   const { canInstall, install, status } = pwaInstall
   const dataSaver = useDataSaver()
   const guest = useIsGuest()
+  const confirm = useConfirm()
+
+  const cantSignOut = () => confirm({
+    title: 'Couldn\'t sign out', message: 'GachaCheck couldn\'t reach the server. Try again when you\'re back online.',
+    confirmLabel: 'OK', cancelLabel: 'Close',
+  })
+  const signOut = async () => {
+    if (!(await liveSession().catch(() => null))) return void cantSignOut()
+    // G2-3: signing out clears this device, so send what's waiting first, and ask if some can't be sent
+    await syncOfflineQueue().catch(() => {})
+    const { waiting } = offlineState.get()
+    if (waiting > 0 && !(await confirm({
+      title: `Sign out and lose ${waiting === 1 ? 'a change' : `${waiting} changes`}?`,
+      message: 'You made changes offline that aren\'t saved yet. Signing out now removes them from this device.',
+      confirmLabel: 'Sign out anyway', cancelLabel: 'Stay signed in', danger: true,
+    }))) return
+    // G2-2: a signed-out device gets no more notifications (not worth holding the sign-out up for)
+    await Promise.race([turnOffHere().catch(() => {}), new Promise((r) => setTimeout(r, 3_000))])
+    const { error } = await supabase.auth.signOut()
+    if (error) return void cantSignOut()
+    forgetPictureLinks()
+    forgetAppData()
+  }
 
   // THM-7: index.css turns decoration off under html[data-saver]
   // THM-5: the small tick moment in each game's style, for every tick list in the app
@@ -76,7 +103,7 @@ export default function AppShell({ email, pwaInstall }: { email: string; pwaInst
             <AccountMenu
               email={email}
               guest={guest}
-              onSignOut={() => { forgetPictureLinks(); forgetAppData(); void supabase.auth.signOut() }}
+              onSignOut={() => void signOut()}
               onLeaveGuest={async () => { await leaveGuestMode(); forgetPictureLinks(); forgetAppData() }}
             />
             <span className="sr-only" role="status" aria-live="polite">{status}</span>

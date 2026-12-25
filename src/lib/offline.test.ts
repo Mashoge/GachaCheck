@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { applyQueue, enqueue, flushQueue, forgetDevice, isNetworkError, offlineState, readCopy, readQueue, saveCopy, type QueuedOp } from './offline'
+import { applyQueue, enqueue, flushQueue, forgetDevice, isNetworkError, OfflineError, offlineState, readCopy, readQueue, saveCopy, type QueuedOp } from './offline'
 
 // A stand-in for this device's storage
 const store = new Map<string, string>()
@@ -21,6 +21,7 @@ describe('isNetworkError', () => {
   it('tells "no connection" from a refusal', () => {
     expect(isNetworkError(new TypeError('Failed to fetch'))).toBe(true)
     expect(isNetworkError({ message: 'TypeError: Load failed', code: '' })).toBe(true)
+    expect(isNetworkError(new OfflineError())).toBe(true)
     expect(isNetworkError({ message: 'new row violates row-level security policy', code: '42501' })).toBe(false)
   })
 })
@@ -37,6 +38,13 @@ describe('the queue', () => {
     enqueue(U, tick('temp-1'))
     enqueue(U, { kind: 'untick', id: 'u', taskId: 't1', ids: ['temp-1'] })
     expect(readQueue(U)).toEqual([])
+  })
+
+  it('an untick only cancels a waiting tick of its own task', () => {
+    enqueue(U, tick('temp-same', 't1'))
+    enqueue(U, tick('temp-same', 't2'))
+    enqueue(U, { kind: 'untick', id: 'u', taskId: 't1', ids: ['temp-same'] })
+    expect(readQueue(U).map((o) => o.kind === 'tick' && o.taskId)).toEqual(['t2'])
   })
 
   it('an untick of a saved tick waits to delete it on the server', () => {
@@ -108,6 +116,12 @@ describe('flushQueue', () => {
     const flaky = { ...ok, tick: async (o: Extract<QueuedOp, { kind: 'tick' }>) => { if (o.id === 'op-temp-2') throw new TypeError('Failed to fetch'); return 'ok' as const } }
     expect(await flushQueue(U, flaky)).toEqual({ sent: 1, dropped: [], stopped: true })
     expect(readQueue(U).map((o) => o.id)).toEqual(['op-temp-2'])
+  })
+
+  it('keeps everything while the sign-in can\'t be renewed, instead of sending it without an account', async () => {
+    enqueue(U, tick('temp-1'))
+    expect(await flushQueue(U, { ...ok, tick: async () => { throw new OfflineError() } })).toEqual({ sent: 0, dropped: [], stopped: true })
+    expect(readQueue(U)).toHaveLength(1)
   })
 
   it('drops a change the server refuses and carries on', async () => {

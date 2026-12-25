@@ -23,8 +23,17 @@ const COPY_KEY = (user: string) => `gc:offline-copy:${user}`
 
 // ---------- What counts as "offline" ----------
 
+/** Signed in on this device, but the server can't be used right now. */
+export class OfflineError extends Error {
+  constructor() {
+    super('No connection right now.')
+    this.name = 'OfflineError'
+  }
+}
+
 /** A request that never reached the server (no signal, DNS, the server unreachable), as opposed to one it refused. */
 export function isNetworkError(err: unknown): boolean {
+  if (err instanceof OfflineError) return true
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
   const message = err instanceof Error ? err.message : typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : String(err)
   return /failed to fetch|networkerror|load failed|network request failed|fetch failed|err_internet_disconnected|err_network/i.test(message)
@@ -81,7 +90,7 @@ export function writeQueue(user: string, ops: QueuedOp[]) {
 export function enqueue(user: string, op: QueuedOp) {
   let ops = readQueue(user)
   if (op.kind === 'untick') {
-    const waitingTicks = ops.filter((o): o is Extract<QueuedOp, { kind: 'tick' }> => o.kind === 'tick' && op.ids.includes(o.tempId))
+    const waitingTicks = ops.filter((o): o is Extract<QueuedOp, { kind: 'tick' }> => o.kind === 'tick' && o.taskId === op.taskId && op.ids.includes(o.tempId))
     ops = ops.filter((o) => !waitingTicks.includes(o as Extract<QueuedOp, { kind: 'tick' }>))
     const serverIds = op.ids.filter((id) => !waitingTicks.some((t) => t.tempId === id) && !id.startsWith('temp-'))
     if (serverIds.length > 0) ops.push({ ...op, ids: serverIds })

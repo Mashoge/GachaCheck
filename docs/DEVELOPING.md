@@ -121,8 +121,11 @@ npx supabase stop
   stamina values made with no connection; `syncOfflineQueue` in `src/lib/today.ts` sends them when the app is
   back online, opened or focused. A tick already there counts once, an untick removes it, and for stamina the
   newest value wins. The header shows "Offline · N waiting" while anything waits.
-- `e2e/offline.e2e.ts` ticks with the network off, reopens the app offline, and checks the tick is saved
-  once the connection is back.
+- A sign-in token lasts an hour and needs the network to renew. `src/lib/deviceSession.ts` keeps me signed in
+  from what's on the device meanwhile, and `liveSession()` guards every change: without it, supabase-js sends
+  the request with no account and the change is refused or does nothing. Use it for any new offline change.
+- `e2e/offline.e2e.ts` covers ticking and reopening with no signal (also with an expired token), the
+  connection coming back before the sign-in does, and undoing one of several offline ticks.
 
 ## Weekly recap
 

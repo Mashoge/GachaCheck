@@ -9,7 +9,8 @@ import { useRefreshOnFocus } from './useRefreshOnFocus'
 import { createShared } from './shared'
 import { groupCompletionRows, nonResettingTaskIds, type CompletionRow } from './completionHistory'
 import type { TimerRow } from './gameTimers'
-import { applyQueue, enqueue, flushQueue, forgetDevice, isNetworkError, offlineState, opId, readCopy, readQueue, saveCopy } from './offline'
+import { liveSession, storedSession } from './deviceSession'
+import { applyQueue, enqueue, flushQueue, forgetDevice, isNetworkError, OfflineError, offlineState, opId, readCopy, readQueue, saveCopy } from './offline'
 
 export type Game = GameSummary
 export type Task = GameSummary['tasks'][number]
@@ -69,19 +70,22 @@ export function dailiesLeft(game: Game, data: TodayData, now: Date): Task[] {
 
 // G2-3: whose data is on this device (for the saved copy and the offline queue)
 let deviceUser: string | null = null
-async function userId(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession() // read from this device, no network needed
-  deviceUser = data.session?.user.id ?? null
+function userId(): string | null {
+  deviceUser = storedSession()?.user.id ?? null // kept on this device, so no network needed
   return deviceUser
 }
+
+const SLOW_MS = 5_000 // opening the app: after this long, show the saved copy and keep trying behind it
 
 // Loads Today's data, or (G2-3) the copy saved on this device when the server can't be reached. Changes still
 // waiting to be sent are put on top either way.
 async function loadToday(): Promise<TodayData> {
-  const user = await userId()
+  const user = userId()
   if (user) offlineState.set({ waiting: readQueue(user).length })
   try {
-    const fresh = await loadTodayFromServer()
+    const server = liveSession().then(loadTodayFromServer)
+    // Nothing on screen yet but a saved copy to show: don't make a bad signal hold the app up
+    const fresh = await (user && !todayData.get() && readCopy(user) ? orOffline(server, SLOW_MS) : server)
     offlineState.set({ offline: false, savedAt: null })
     return user ? applyQueue(fresh, readQueue(user)) : fresh
   } catch (err) {
@@ -92,6 +96,15 @@ async function loadToday(): Promise<TodayData> {
     void _
     return applyQueue(data, readQueue(user!))
   }
+}
+
+/** The server's answer, or OfflineError after `ms`; a late answer then loads the page's data again. */
+async function orOffline<T>(server: Promise<T>, ms: number): Promise<T> {
+  let late = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const slow = new Promise<never>((_, reject) => { timer = setTimeout(() => { late = true; reject(new OfflineError()) }, ms) })
+  server.then(() => { if (late) void todayData.refresh().catch(() => {}) }, () => { /* reported by the race, or offline already */ })
+  return Promise.race([server, slow]).finally(() => clearTimeout(timer))
 }
 
 // Loads games (syncing outdated presets), recent completions, full goal history and upcoming events.
@@ -135,22 +148,31 @@ todayData.subscribe(() => {
 
 /** G2-3: sends the changes waiting on this device, then reloads if any went through. */
 export async function syncOfflineQueue(): Promise<void> {
-  const user = deviceUser ?? (await userId())
+  const user = deviceUser ?? userId()
   if (!user || readQueue(user).length === 0 || offlineState.get().syncing) return
   offlineState.set({ syncing: true })
+  // Before each change: without a sign-in the server accepts, the queue waits (it must never be sent, and
+  // refused, without my account)
+  const signedIn = async () => {
+    const id = await liveSession().then((s) => s.user.id, () => null)
+    if (id !== user) throw new OfflineError()
+  }
   try {
     const result = await flushQueue(user, {
       async tick(op) {
+        await signedIn()
         const { error } = await supabase.from('completions').insert({ task_id: op.taskId, user_id: user, period_start: op.periodStart, amount: 1, completed_at: op.at })
         if (error && error.code === '23505') return 'duplicate' // already ticked on another device: counts once
         if (error) throw error
         return 'ok'
       },
       async untick(op) {
+        await signedIn()
         const { error } = await supabase.from('completions').delete().in('id', op.ids)
         if (error) throw error
       },
       async meter(op) {
+        await signedIn()
         // The newest value wins: one set later somewhere else is kept
         const { error } = await supabase.from('stamina_meters')
           .update({ current_value: op.value, value_recorded_at: op.at })
@@ -225,12 +247,10 @@ export function useTodayData() {
   // earlier day (TOD-11: "Adjust" on a counted task fills in a day you forgot); otherwise it's now.
   const addCompletion = useCallback(
     async (taskId: string, periodStart: Date, at?: Date) => {
-      const tempId = `temp-${Date.now()}`
+      const tempId = `temp-${opId()}` // unique even when a whole list is ticked at once
       patchCompletions(taskId, (list) => [...list, { id: tempId, at: (at ?? new Date()).toISOString() }])
       try {
-        const { data: session } = await supabase.auth.getSession()
-        const userId = session.session?.user.id
-        if (!userId) throw new Error('Signed out. Please sign in again.')
+        const { user: { id: userId } } = await liveSession()
         const { data: row, error: err } = await supabase
           .from('completions')
           .insert({ task_id: taskId, user_id: userId, period_start: periodStart.toISOString(), amount: 1, ...(at ? { completed_at: at.toISOString() } : {}) })
@@ -263,6 +283,7 @@ export function useTodayData() {
         // A tick still waiting to be sent has nothing on the server to delete
         const serverIds = ids.filter((id) => !id.startsWith('temp-'))
         if (serverIds.length > 0) {
+          await liveSession()
           const { error: err } = await supabase.from('completions').delete().in('id', serverIds)
           if (err) throw err
         }
@@ -310,6 +331,7 @@ export function useTodayData() {
         }),
       )
       try {
+        await liveSession()
         for (const u of updates) {
           const { error: err } = await supabase
             .from('stamina_meters')

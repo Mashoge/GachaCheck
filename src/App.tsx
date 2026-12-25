@@ -9,6 +9,7 @@ import { ConfirmProvider, Loading } from './components/ui'
 import { usePwaInstall } from './lib/usePwaInstall'
 import { prefetchAppData } from './lib/appData'
 import { GuestContext } from './lib/guest'
+import { storedSession } from './lib/deviceSession'
 
 // Each page's code is a separate download, so the app starts faster on a phone. Once signed in, the
 // rest (code and data) are fetched in the background while the browser is idle (THM-10), so opening a
@@ -47,15 +48,17 @@ const page = (element: ReactNode) => <Suspense fallback={<Loading />}>{element}<
 export default function App() {
   // Listen above the auth gate so Chromium's one-shot install event cannot be missed.
   const pwaInstall = usePwaInstall()
-  const [session, setSession] = useState<Session | null>(null)
-  const [ready, setReady] = useState(false)
+  // G2-3: the sign-in kept on this device opens the app at once, and keeps it open when the token can't be
+  // renewed for lack of signal. A real sign-out removes it, which brings back the login screen.
+  const [session, setSession] = useState<Session | null>(storedSession)
+  const [ready, setReady] = useState(session !== null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
+      setSession(data.session ?? storedSession())
       setReady(true)
     })
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next ?? storedSession()))
     return () => data.subscription.unsubscribe()
   }, [])
 

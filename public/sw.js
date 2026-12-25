@@ -44,7 +44,8 @@ self.addEventListener('fetch', (event) => {
       const hit = await cache.match(req)
       if (hit) return hit
       const fresh = await fetch(req)
-      if (fresh.ok) {
+      // A file from an older build that's gone comes back as the app page: never keep that under its name
+      if (fresh.ok && !(fresh.headers.get('Content-Type') ?? '').includes('text/html')) {
         await cache.put(req, fresh.clone())
         // Old builds' files pile up otherwise: keep the newest ones
         const keys = (await cache.keys()).filter((k) => new URL(k.url).pathname.startsWith('/assets/'))
