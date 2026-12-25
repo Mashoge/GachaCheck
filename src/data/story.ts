@@ -1,8 +1,9 @@
 // STO-1: each game's story steps and the things you can explore, for the Story panel on its game page.
-// Lists checked Nov 30, 2026 against each game's own screens and official notes:
+// Lists checked against each game's own screens and official notes (last on Dec 25, 2026):
 //   Genshin: HoYoverse's 7.3 update notes (Chapter VII Acts I–VIII; Acts VII–VIII added Dec 24, 2026)
-//   WuWa:    the wiki's Chapter IV act list (Acts I–V with two segues)
-//   NTE:     the in-game Quest Review (the 1.0 chapters) and Hotta's version posts (1.1–1.5)
+//   WuWa:    the wiki's Chapter IV act list (Acts I–V with two segues); Kuro's 4.0 patch notes (Chapter V
+//            Act I and Sierra Buffalo, added Dec 25, 2026)
+//   NTE:     the in-game Quest Review (the 1.0 chapters) and Hotta's version posts (1.1–1.6; 1.6 added Dec 25, 2026)
 // When a game adds an act, add a step at the end: saved places are kept by key, so nobody loses theirs, and
 // anyone who was caught up moves on to the new act (they were caught up to a step, see lib/story.ts).
 // Original names and order only; no game art or icons.
@@ -77,9 +78,18 @@ export const STORIES: Record<string, GameStory> = {
           { key: 'w4-5', label: 'V', name: 'A Bouquet for Tomorrow' },
         ],
       },
+      {
+        key: 'w5',
+        title: 'Chapter V · New Federation',
+        steps: [
+          { key: 'w5-1', label: 'I', name: "Rustbone's Plaint" },
+        ],
+      },
     ],
     exploreLabel: 'Exploration',
-    explore: ['Huanglong', 'The Black Shores', 'Rinascita', 'Roya Frostlands'].map((name) => ({ name, parts: WUWA_PARTS })),
+    explore: ['Huanglong', 'The Black Shores', 'Rinascita', 'Roya Frostlands', 'Sierra Buffalo'].map((name) => ({ name, parts: WUWA_PARTS })),
+    // 4.0's limited-time event: up to 300 Astrites for progressing through Chapter V Act I while it runs
+    bonus: { event: /^new federation: an invitation\b/i, steps: ['w5-1'] },
     legacyEnd: 'w4-5',
   },
   nte: {
@@ -99,6 +109,7 @@ export const STORIES: Record<string, GameStory> = {
           { key: 'n-13', label: '1.3', name: 'Fogden Game' },
           { key: 'n-14', label: '1.4', name: 'The Witch' },
           { key: 'n-15', label: '1.5', name: 'Meet Me in the Data Stream' },
+          { key: 'n-16', label: '1.6', name: 'A Carnival Night to Forget' },
         ],
       },
     ],

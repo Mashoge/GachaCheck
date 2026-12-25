@@ -1676,6 +1676,9 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 .gc-story-track > li[data-state="now"] .gc-story-dot { border-color: var(--gc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gc) 16%, transparent), 0 0 14px color-mix(in srgb, var(--gc) 40%, transparent); }
 .gc-story-track > li[data-state="now"] .gc-story-dot::after { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--gc); }
 .gc-story-track > li[data-minor] .gc-story-dot { width: 9px; height: 9px; margin-top: 4px; }
+.gc-story-track > li.gc-story-later .gc-story-dot,
+.gc-theme .gc-story-track > li.gc-story-later .gc-story-dot { background: transparent; border: 1.5px dashed color-mix(in srgb, var(--gc) 60%, transparent); }
+.gc-story-track > li.gc-story-later .gc-story-num { opacity: 0.7; }
 .gc-story-num { font: 600 11px/1 var(--font-display); letter-spacing: 0.06em; color: var(--color-muted); }
 .gc-story-track > li[data-state="now"] .gc-story-num { color: var(--gc); }
 .gc-story-meta { color: color-mix(in srgb, var(--gc) 85%, white); }

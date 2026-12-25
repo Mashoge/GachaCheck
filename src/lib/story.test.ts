@@ -43,10 +43,17 @@ describe('trackFor', () => {
 
   it("draws NTE's 1.0 chapters as one node, counting the ones you've finished", () => {
     const t = trackFor(nte, 'n-10c')
-    expect(t.nodes).toHaveLength(6)
+    expect(t.nodes).toHaveLength(7)
     expect(t.nodes[0]).toMatchObject({ label: '1.0', state: 'now', partsDone: 2 })
     expect(t.nodes[0].steps).toHaveLength(5)
     expect(trackFor(nte, 'n-14').nodes[0]).toMatchObject({ state: 'done', partsDone: 5 })
+  })
+
+  it("moves WuWa and NTE players who were caught up on to 4.0's and 1.6's new episodes", () => {
+    expect(trackFor(wuwa, STORY_END)).toMatchObject({ caughtUp: false, chapter: { key: 'w5' }, now: { name: "Rustbone's Plaint" } })
+    expect(nextStep(wuwa, 'w4-5')).toBe('w5-1')
+    expect(trackFor(nte, endAfter('n-15')).now?.name).toBe('A Carnival Night to Forget')
+    expect(trackFor(nte, endAfter('n-16')).caughtUp).toBe(true)
   })
 
   it('keeps WuWa segues as minor nodes', () => {

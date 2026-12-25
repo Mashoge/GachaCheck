@@ -101,6 +101,13 @@ export default function StoryPanel({ state, presetId, events, now }: { state: Ga
           {track.nodes.map((n) => (
             <StoryNode key={n.key} node={n} editing={editing} onPick={(key) => save({ ...row, step_key: key })} />
           ))}
+          {/* A newest chapter with only a few acts so far: the rest of the line leads to what's still to come */}
+          {track.chapter === story.chapters[story.chapters.length - 1] && track.nodes.length < 4 && (
+            <li className="gc-story-later" aria-hidden="true">
+              <span className="gc-story-dot" />
+              <span className="gc-story-num">Later</span>
+            </li>
+          )}
         </ol>
 
         <div className="mt-4 flex items-end justify-between gap-3">
