@@ -17,6 +17,7 @@ import { useMedia } from '../../lib/useMedia'
 import { useDataSaver } from '../../lib/dataSaver'
 import { GAMES_WITH_DAY, resolveGameMode, useDeviceDark, useLookChoice } from '../../lib/gameMode'
 import { GameHistory } from '../../components/GameHistory'
+import { RoutinePanel } from './RoutinePanel'
 import { lastReport, timerLines } from '../../lib/gameTimers'
 
 type Props = {
@@ -32,11 +33,13 @@ type Props = {
   onSetSkipped?: (skip: boolean) => void
   /** SUP-5: skip one task until the end of its current cycle (a date), or bring it back (null) */
   onSkipTask?: (task: Task, until: Date | null) => void
+  /** Re-reads the page's data, after the routine reorders the checklist (G2-12) */
+  onRefresh?: () => Promise<void>
 }
 
 const EVENTS_SHOWN = 4
 
-export default function GameDashboard({ game, data, now, quick, onTick, onRemove, onSetMeter, onSetEndDate, onSetSkipped, onSkipTask }: Props) {
+export default function GameDashboard({ game, data, now, quick, onTick, onRemove, onSetMeter, onSetEndDate, onSetSkipped, onSkipTask, onRefresh }: Props) {
   const icons = useGameIcons([game]) // LTR-8
   // THM-11: the game's own numerals on its themed page, on the same terms as Today (mouse devices, not Data saver)
   const canHover = useMedia('(hover: hover) and (pointer: fine)')
@@ -437,6 +440,9 @@ export default function GameDashboard({ game, data, now, quick, onTick, onRemove
           )}
         </div>
       </div>
+
+      {/* G2-12: my usual routine, learned from my ticks */}
+      {onRefresh && <RoutinePanel game={game} data={data} now={now} onChanged={onRefresh} />}
 
       {/* G2-4: the last eight weeks, in the game's own shape */}
       <GameHistory game={game} data={data} now={now} />

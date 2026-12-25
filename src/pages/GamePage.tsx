@@ -87,6 +87,7 @@ export default function GamePage() {
           onSetEndDate={(task, endsAt, startDay, cycleOver) => void saveEndDate(task, endsAt, startDay, cycleOver)}
           onSetSkipped={(skip) => void setSkipped(game, skip)}
           onSkipTask={(task, until) => void setTaskSkipped(task.id, until)}
+          onRefresh={refresh}
         />
       )}
     </div>

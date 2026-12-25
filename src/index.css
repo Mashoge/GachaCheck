@@ -1953,6 +1953,10 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 .gc-hist-month { position: absolute; right: 20px; top: 40px; font: italic 800 110px/1 var(--font-display); letter-spacing: -0.04em; color: color-mix(in srgb, currentColor 4%, transparent); pointer-events: none; }
 .gc-hist-run { border-color: color-mix(in srgb, var(--g) 40%, transparent); background: color-mix(in srgb, var(--g) 7%, transparent); }
 .gc-hist-run .gc-hist-num { color: var(--g); }
+.gc-routine { display: flex; flex-direction: column; gap: 2px; list-style: none; margin: 0; padding: 0; }
+.gc-routine > li { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent); font-size: 14px; }
+.gc-routine > li:last-child { border-bottom: 0; }
+.gc-routine-num { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 99px; font: 700 12px/1 var(--font-display); color: color-mix(in srgb, var(--g) 75%, currentColor); background: color-mix(in srgb, var(--g) 18%, transparent); }
 .gc-hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; gap: 3px; height: 56px; }
 .gc-hours-bar { display: block; border-radius: 2px 2px 0 0; background: color-mix(in srgb, currentColor 16%, transparent); }
 .gc-hours-bar[data-usual] { background: var(--g); }
