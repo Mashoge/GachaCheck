@@ -239,7 +239,7 @@ export default function GamesScreen() {
                     </Button>
                   )}
                   <Button variant="quiet" size="sm" className="hover:text-urgent" onClick={() => void handleDelete(game)} disabled={busyId !== null}
-                    aria-label={`Delete ${game.name}`}>
+                    aria-label={`Delete game: ${game.name}`}>
                     Delete game
                   </Button>
                 </div>

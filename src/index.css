@@ -606,7 +606,7 @@
 :root:has(.gc-theme[data-game="wuwa"]) .gc-chip:is([aria-pressed="true"], [aria-current="page"]) { border-color: var(--ww-gold, #fdfdbd); background: rgb(253 253 189 / 0.12); color: #fdfdbd; }
 
 /* ---------- WuWa by day: pale frosted glass under a misty sky ---------- */
-.gc-theme[data-game="wuwa"][data-mode="day"] { --ww-text: #1d2630; --ww-sub: #4f5c68; }
+.gc-theme[data-game="wuwa"][data-mode="day"] { --ww-text: #1d2630; --ww-sub: #48545f; /* G2-8: was #4f5c68, 4.3:1 on the top of the sky */ }
 .gc-theme[data-game="wuwa"][data-mode="day"] .gc-world {
   background:
     radial-gradient(50% 40% at 18% 4%, rgb(255 255 255 / 0.75), transparent 70%),

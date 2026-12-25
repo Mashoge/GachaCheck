@@ -96,6 +96,17 @@ npm run e2e
 npx supabase stop
 ```
 
+## Accessibility and speed
+
+- `e2e/a11y.e2e.ts` runs axe (WCAG 2.1 A and AA rules) on Today, each game page, Events, Games and Reminders
+  as a guest with all three games, and fails on serious or critical problems. It runs with the other
+  end-to-end tests.
+- Game pages sit on gradient skies that axe can't measure, so their text colours are checked against each
+  sky's colours in `src/lib/themeContrast.test.ts` instead. Change a theme colour there too.
+- CI also runs Lighthouse on the sign-in page (`lighthouserc.json`): it fails below 90 for performance or
+  best practices, or 95 for accessibility. To run it yourself after a build: `npm run lighthouse` (reports
+  go to `.lighthouseci/reports`).
+
 ## Weekly recap
 
 "Last week" on Today (`src/components/WeekRecap.tsx`, numbers from `src/lib/weekRecap.ts`) shows for three

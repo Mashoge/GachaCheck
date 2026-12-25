@@ -27,3 +27,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# G2-8: Lighthouse CI reports
+.lighthouseci

@@ -47,6 +47,25 @@ jobs:
       - name: Build production app
         run: npm run build
 
+      # G2-8: Lighthouse on the sign-in page, built against a placeholder backend (it never signs in).
+      # Fails the run below 90 for performance or best practices, or 95 for accessibility.
+      - name: Speed and accessibility (Lighthouse)
+        env:
+          VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key-for-tests-only
+        run: |
+          npm run build
+          npm run lighthouse
+
+      - name: Keep the Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/reports
+          if-no-files-found: ignore
+          retention-days: 14
+
   e2e:
     name: End-to-end tests
     runs-on: ubuntu-latest

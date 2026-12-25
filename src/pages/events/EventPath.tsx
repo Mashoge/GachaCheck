@@ -31,14 +31,17 @@ function Chip({ item, icon, now, selected, onOpen, peek }: {
   peek: PreviewBind
 }) {
   const left = item.soon ? formatDuration(item.at.getTime() - now.getTime()) : null
+  const shown = `${WORD[item.kind]} ${time(item.at)}`
   const body = (
     <>
       <span className="gc-pchip-em"><GameIcon presetId={item.game.preset_id} url={icon} size={20} /></span>
-      <span className="gc-pchip-name">{item.label}</span>
-      {left ? <b className="gc-pchip-left">{left} left</b> : <small>{item.done ? '✓ done' : `${WORD[item.kind]} ${time(item.at)}`}</small>}
+      <span className="gc-pchip-name">{item.label}</span>{' '}
+      {left ? <b className="gc-pchip-left">{left} left</b> : <small>{item.done ? <><span aria-hidden="true">✓ </span>done</> : shown}</small>}
     </>
   )
-  const said = `${item.label}, ${item.game.name}: ${WORD[item.kind]} ${formatWhen(item.at, now)}${left ? `, ${left} left` : ''}${item.done ? ', done' : ''}`
+  // G2-8: the name starts with what the chip shows, so voice control ("click Spiral Abyss resets 4:00 AM") finds it
+  const visible = `${item.label} ${left ? `${left} left` : item.done ? 'done' : shown}`
+  const said = `${visible}. ${item.game.name}, ${WORD[item.kind]} ${formatWhen(item.at, now)}`
   const look = {
     className: 'gc-pchip',
     'data-kind': item.kind,
