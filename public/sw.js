@@ -54,3 +54,30 @@ self.addEventListener('fetch', (event) => {
     })())
   }
 })
+
+// G2-2: reminders as notifications. The reminder job sends { title, body, tag, url }, encrypted for this
+// device; a newer one with the same tag replaces an unread one (one per meter, say).
+self.addEventListener('push', (event) => {
+  let msg = { title: 'GachaCheck', body: '', tag: 'gc', url: '/' }
+  try { msg = { ...msg, ...event.data.json() } } catch { /* keep the plain title */ }
+  event.waitUntil(self.registration.showNotification(msg.title, {
+    body: msg.body,
+    tag: msg.tag,
+    renotify: msg.tag !== 'gc',
+    icon: '/icons/gachacheck-192.png',
+    badge: '/icons/gachacheck-badge-96.png', // white on clear: Android draws it in the status bar
+    data: { url: msg.url },
+  }))
+})
+
+// Tapping one opens GachaCheck, or brings an open tab of it forward
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const target = new URL(event.notification.data?.url || '/', self.location.origin)
+  event.waitUntil((async () => {
+    const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const open = tabs.find((t) => new URL(t.url).origin === target.origin)
+    if (open) return open.focus()
+    return self.clients.openWindow(target.href)
+  })())
+})

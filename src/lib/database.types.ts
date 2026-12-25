@@ -442,6 +442,12 @@ export type Database = {
         }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: { auth: string; created_at: string; endpoint: string; failures: number; id: string; label: string; last_sent_at: string | null; p256dh: string; user_id: string }
+        Insert: { auth: string; created_at?: string; endpoint: string; failures?: number; id?: string; label?: string; last_sent_at?: string | null; p256dh: string; user_id?: string }
+        Update: { auth?: string; created_at?: string; endpoint?: string; failures?: number; id?: string; label?: string; last_sent_at?: string | null; p256dh?: string; user_id?: string }
+        Relationships: []
+      }
       sync_keys: {
         Row: {
           created_at: string
@@ -689,6 +695,7 @@ export type Database = {
           nudge_enabled: boolean
           nudge_time: string
           quiet_end: string | null
+          reminder_channel: string
           quiet_start: string | null
           reset_message_enabled: boolean
           show_web_events: boolean
@@ -707,6 +714,7 @@ export type Database = {
           nudge_enabled?: boolean
           nudge_time?: string
           quiet_end?: string | null
+          reminder_channel?: string
           quiet_start?: string | null
           reset_message_enabled?: boolean
           show_web_events?: boolean
@@ -725,6 +733,7 @@ export type Database = {
           nudge_enabled?: boolean
           nudge_time?: string
           quiet_end?: string | null
+          reminder_channel?: string
           quiet_start?: string | null
           reset_message_enabled?: boolean
           show_web_events?: boolean

@@ -36,6 +36,11 @@ Optional: `VITE_TURNSTILE_SITE_KEY=<site key>` turns on the Cloudflare Turnstile
 screen. Add it (also in Vercel's environment variables) when CAPTCHA protection is on in Supabase, or
 signing in fails. The site key is public; the secret key only goes into Supabase.
 
+Optional: `VITE_VAPID_PUBLIC_KEY=<public key>` turns on phone notifications (G2-2). Make a key pair once with
+`npx web-push generate-vapid-keys`, put the public key here and in Vercel's environment variables, and the
+pair in Supabase (see Edge Functions below). The public key is safe to share; the private one never leaves
+Supabase.
+
 ## Guest mode
 
 "Continue as guest" uses Supabase anonymous sign-ins (Authentication → Sign In / Providers → Allow
@@ -135,6 +140,7 @@ Secrets are set with `npx supabase secrets set NAME=value` and are never committ
 | `remind` | `CRON_SECRET`, `DISCORD_WEBHOOK_URL`; optional `APP_URL` adds an "Open GachaCheck" link | A schedule every 15 minutes, with the header `x-cron-secret`. `?dry=1` sends nothing and returns what it would send. |
 | `ingest` | `INGEST_SECRET` | The collector, with the header `x-ingest-secret`. `?dry=1` runs everything, then rolls it back. |
 | `discord-test` | `DISCORD_WEBHOOK_URL` (same as `remind`) | "Send a test message" on Reminders, with the signed-in user's token. Accounts only, one a minute. |
+| `remind` and `push-test` (G2-2) | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (a `mailto:` address) | Phone notifications. Without them, reminders go to Discord only. `push-test` is "Send a test notification" on Reminders. |
 
 Next steps for GachaCheck 2.0 are in [ROADMAP-2.0.md](ROADMAP-2.0.md).
 

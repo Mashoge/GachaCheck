@@ -21,6 +21,7 @@ import { meterStates } from '../_shared/stamina.ts'
 import { endgameCycleUpdates, type CatalogCycle, type CycleGame } from '../_shared/endgameCycles.ts'
 import { FEED_REGIONS, feedUrl, laterEndDate, pickFeedEvents, type FeedResult } from '../_shared/genshinFeed.ts'
 import { endedPictures, type CatalogEventPicture, type OwnEventPicture } from '../_shared/eventPictures.ts'
+import { discordStillNeeded, pushItems, sendToDevices, vapidFromEnv, type Channel } from '../_shared/pushDelivery.ts'
 import { collectorProblems, feedProblems, helperProblems, type CollectorRun, type HealthProblem } from '../_shared/health.ts'
 
 const IMPORT_EVERY_MS = 20 * 3_600_000 // about once a day; a failed read is retried on the next run
@@ -166,13 +167,14 @@ Deno.serve(async (req) => {
 
   const webhook = Deno.env.get('DISCORD_WEBHOOK_URL')
   const appUrl = Deno.env.get('APP_URL')?.trim()
+  const vapid = vapidFromEnv((k) => Deno.env.get(k)) // G2-2: phone notifications, once the key pair is set
   if (!dry && !webhook) return json({ error: 'DISCORD_WEBHOOK_URL is not set' }, 500)
 
   try {
     const db = adminClient()
     const since = new Date(now.getTime() - 62 * 86_400_000).toISOString()
     const [settingsRes, gamesRes, completionsRes, eventsRes] = await Promise.all([
-      db.from('user_settings').select('user_id, timezone, nudge_enabled, nudge_time, quiet_start, quiet_end, work_start, work_end, work_days, event_reminder_days, reset_message_enabled, discord_user_id, last_event_import_at'),
+      db.from('user_settings').select('user_id, timezone, nudge_enabled, nudge_time, quiet_start, quiet_end, work_start, work_end, work_days, event_reminder_days, reset_message_enabled, discord_user_id, last_event_import_at, reminder_channel'),
       db.from('games').select(GAME_COLUMNS).order('sort_order'),
       db.from('completions').select('task_id, completed_at').gte('completed_at', since),
       // user_events = each user's own events plus the shared catalog events for their games (hidden ones left out)
@@ -317,6 +319,8 @@ Deno.serve(async (req) => {
               openEvents: events.length,
               resetMessage: settings.reset_message_enabled ?? false,
               mentions: settings.discord_user_id ? 'on' : 'off',
+              channel: (settings as { reminder_channel?: string }).reminder_channel ?? 'discord',
+              phoneNotifications: vapid ? 'key pair set' : 'VAPID keys not set',
               endedPictures: await cleanEndedPictures(db, settings.user_id, now, false).catch((err) => ({ error: err instanceof Error ? err.message : String(err) })),
               genshinFeed: feed,
               endgameDates: cycleUpdates.map((u) => `${u.presetKey}: ends ${u.cycle_ends_at}${u.cycle_anchor ? ` (from ${u.cycle_anchor})` : ''}`),
@@ -338,8 +342,22 @@ Deno.serve(async (req) => {
           if (data.length > 0) fresh.push(r)
         }
 
+        // G2-2: my devices first (when they're one of my channels), then Discord when it's still needed
+        const channel = ((settings as { reminder_channel?: string }).reminder_channel ?? 'discord') as Channel
+        const toDevices = async (items: { kind: string; key: string; text: string }[]) => {
+          if (channel === 'discord' || !vapid || items.length === 0) return null
+          try {
+            return await sendToDevices(db, settings.user_id, pushItems(items, settings.timezone, appUrl), vapid)
+          } catch (err) {
+            console.error('Phone notifications failed (Discord gets them if it has to):', err)
+            return null
+          }
+        }
+
         let sentCount = 0
-        for (const message of toMessages(withoutRepeatedEvents(fresh, settings, games, completions, now, events))) {
+        const toSend = withoutRepeatedEvents(fresh, settings, games, completions, now, events)
+        const pushed = await toDevices(toSend)
+        for (const message of discordStillNeeded(channel, pushed) ? toMessages(toSend) : []) {
           try {
             // <…> keeps Discord from adding a large link preview
             await sendToDiscord(webhook!, appUrl ? `${message.content}\n\n[Open GachaCheck](<${appUrl}>)` : message.content, settings.discord_user_id)
@@ -350,6 +368,7 @@ Deno.serve(async (req) => {
             throw err
           }
         }
+        if (!discordStillNeeded(channel, pushed)) sentCount += toSend.length
         // G2-7: something broken, once per problem, held like any reminder in quiet or work hours.
         // A problem here never blocks anything else.
         let alerts = 0
@@ -366,7 +385,8 @@ Deno.serve(async (req) => {
           }
           if (freshProblems.length > 0) {
             try {
-              await sendToDiscord(webhook!, freshProblems.map((p) => p.text).join('\n\n'), settings.discord_user_id)
+              const pushedAlerts = await toDevices(freshProblems.map((p) => ({ kind: 'health', key: p.key, text: p.text })))
+              if (discordStillNeeded(channel, pushedAlerts)) await sendToDiscord(webhook!, freshProblems.map((p) => p.text).join('\n\n'), settings.discord_user_id)
               alerts = freshProblems.length
             } catch (err) {
               await db.from('notify_log').delete().in('dedupe_key', freshProblems.map((p) => p.key))

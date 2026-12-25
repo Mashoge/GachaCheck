@@ -10,6 +10,7 @@ import { GameIcon } from '../components/GameIcon'
 import { buttonClass, ChevronIcon, InfoIcon, Input, Loading, Notice, PageTitle, Select, SheetRow, Switch } from '../components/ui'
 import { useGameIcons } from '../lib/useGameIcons'
 import { useIsGuest } from '../lib/guest'
+import { PhoneNotifications } from './reminders/PhoneNotifications'
 
 // Work days, shown Monday first. Stored as 0 = Sunday ... 6 = Saturday, like a game's weekly reset day.
 const WORK_DAYS = [
@@ -87,7 +88,7 @@ export default function RemindersPage() {
               ) : (
                 'First check within 15 minutes'
               )}
-              {' · '}Discord, every 15 minutes{' · '}
+              {' · '}{settings.reminder_channel === 'push' ? 'Your devices' : settings.reminder_channel === 'both' ? 'Discord and your devices' : 'Discord'}, every 15 minutes{' · '}
               <span title="Every time on this page uses it">{settings.timezone}</span>
             </span>
             <DiscordTest />
@@ -98,7 +99,7 @@ export default function RemindersPage() {
       {/* ACC-1: the reminder job only sends for accounts, so a guest's settings here are kept but never used */}
       {guest && (
         <Notice size="md">
-          Discord reminders need an account. You can look around and set things up, but nothing is sent while you're a
+          Reminders need an account. You can look around and set things up, but nothing is sent while you're a
           guest.
         </Notice>
       )}
@@ -114,6 +115,8 @@ export default function RemindersPage() {
 
       {settings && (
         <div className="flex flex-col gap-8">
+          {/* G2-2: Discord, my devices or both. A guest gets no reminders, so it's an account's choice */}
+          {!guest && <PhoneNotifications settings={settings} now={now} onChannel={(c) => void saveSettings({ reminder_channel: c })} />}
           <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2">
             <section aria-labelledby="ping-h" className="flex flex-col gap-3">
               <h2 id="ping-h" className="text-base font-semibold">When to ping you</h2>
