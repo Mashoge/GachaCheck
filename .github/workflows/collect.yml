@@ -4,7 +4,9 @@
 # The ingest URL is public, so it lives here in plain text.
 #
 # A failed run (site unreachable, a changed page format, a rejected payload) shows as a red X
-# in the Actions tab, and GitHub emails the repository owner.
+# in the Actions tab, and GitHub emails the repository owner. Every run also reports how it went
+# (G2-7), so GachaCheck pings Discord when a collector fails twice in a row, keeps finding no events,
+# or stops running (GitHub pauses this schedule after 60 days without a commit).
 
 name: Collect events
 

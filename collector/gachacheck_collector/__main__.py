@@ -15,7 +15,7 @@ import os
 import sys
 
 from . import nte, nte_steam, own_covers, wuwa
-from .ingest import IngestError, send
+from .ingest import IngestError, report_run, send
 from .models import build_payload
 
 ADAPTERS = {"wuwa": wuwa, "nte": nte}
@@ -36,11 +36,20 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     adapter = ADAPTERS[args.game]
+    url, secret = os.environ.get("INGEST_URL"), os.environ.get("INGEST_SECRET")
+
+    def finish(code: int, found: int | None, note: str | None = None) -> int:
+        # G2-7: every real run is reported, so GachaCheck can tell when the collector stops or breaks
+        if url and secret and not args.print_only and not args.dry_run:
+            if not report_run(url, secret, args.game, code == 0, found, note):
+                print("Could not send the run report (the run's own result is unchanged).", file=sys.stderr)
+        return code
+
     try:
         articles = adapter.collect()
     except Exception as err:  # network errors, a changed format, ...
         print(f"Could not read the {args.game} source: {err}", file=sys.stderr)
-        return 1
+        return finish(1, None, f"Could not read the source: {err}")
 
     for a in articles:
         print(f"{a.external_id}  {a.title}")
@@ -51,7 +60,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"    PROBLEM: {problem}")
     if not articles:
         print("No current articles to read. Nothing sent.")
-        return 0
+        return finish(0, None)
+    found = sum(len(a.observations) for a in articles)
 
     payload = build_payload(adapter.SOURCE, adapter.GAME, articles)
     # Official covers matched to events by name: NTE's own Steam posts (EVT-17), WuWa's Event Preview
@@ -78,7 +88,6 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
 
-    url, secret = os.environ.get("INGEST_URL"), os.environ.get("INGEST_SECRET")
     if not url or not secret:
         print("Set INGEST_URL and INGEST_SECRET first (see collector/README.md).", file=sys.stderr)
         return 2
@@ -87,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
         reply = send(payload, url, secret, dry_run=args.dry_run)
     except (IngestError, OSError) as err:
         print(f"Sending failed: {err}", file=sys.stderr)
-        return 1
+        return finish(1, found, f"Sending failed: {err}")
 
     print(("DRY RUN, nothing saved: " if args.dry_run else "Saved: ") + json.dumps(reply.get("counts", {})))
     if reply.get("art"):
@@ -98,7 +107,8 @@ def main(argv: list[str] | None = None) -> int:
         status = f" ({item['status']})" if item.get("status") else ""
         print(f"    {item.get('action')}{status}: {item.get('name', item.get('key'))}")
     # A parsing problem is worth a failed run, so it gets noticed
-    return 3 if any(a.problems for a in articles) else 0
+    problems = [p for a in articles for p in a.problems]
+    return finish(3, found, f"Parsing problem: {problems[0]}") if problems else finish(0, found)
 
 
 if __name__ == "__main__":

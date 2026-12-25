@@ -14,18 +14,19 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import {
-  buildReminders, discordBody, inQuietHours, inWorkHours, lastNudgeTime, toMessages, whatsLeft, withoutRepeatedEvents,
+  buildReminders, discordBody, inQuietHours, inWorkHours, isHeld, lastNudgeTime, toMessages, whatsLeft, withoutRepeatedEvents,
   type Completions, type Reminder, type ReminderEvent, type ReminderGame, type ReminderSettings,
 } from '../_shared/reminders.ts'
 import { meterStates } from '../_shared/stamina.ts'
 import { endgameCycleUpdates, type CatalogCycle, type CycleGame } from '../_shared/endgameCycles.ts'
 import { FEED_REGIONS, feedUrl, laterEndDate, pickFeedEvents, type FeedResult } from '../_shared/genshinFeed.ts'
 import { endedPictures, type CatalogEventPicture, type OwnEventPicture } from '../_shared/eventPictures.ts'
+import { collectorProblems, feedProblems, helperProblems, type CollectorRun, type HealthProblem } from '../_shared/health.ts'
 
 const IMPORT_EVERY_MS = 20 * 3_600_000 // about once a day; a failed read is retried on the next run
 
 type Db = ReturnType<typeof adminClient>
-type FeedGame = ReminderGame & { user_id: string; preset_id: string | null; server: string | null }
+type FeedGame = ReminderGame & { user_id: string; preset_id: string | null; server: string | null; created_at?: string }
 
 // One read per region per run, shared by every user on that server
 const feedCache = new Map<string, Promise<unknown>>()
@@ -126,7 +127,7 @@ async function cleanEndedPictures(db: Db, userId: string, now: Date, apply: bool
 }
 
 const GAME_COLUMNS =
-  'id, user_id, name, preset_id, server, timezone, daily_reset_time, weekly_reset_day, notify_nudge, notify_stamina, notify_events, skipped_until, ' +
+  'id, user_id, name, preset_id, created_at, server, timezone, daily_reset_time, weekly_reset_day, notify_nudge, notify_stamina, notify_events, skipped_until, ' +
   'tasks(id, title, preset_key, frequency, category, hidden, optional, archived, weekly_target, monthly_day, cycle_anchor, cycle_days, cycle_ends_at, skipped_until), ' +
   'stamina_meters(id, name, cap, minutes_per_point, fills_when_full_of, current_value, value_recorded_at, confirmed_at, ping_at), ' +
   'game_timers(id, key, ready_at, value, max)'
@@ -182,6 +183,35 @@ Deno.serve(async (req) => {
     const { data: accountRows, error: accountsError } = await db.rpc('account_user_ids')
     if (accountsError) throw accountsError
     const accounts = new Set((accountRows ?? []) as string[])
+
+    // G2-7: what the failure alerts look at. A problem reading these never stops the reminders.
+    let health: { runs: CollectorRun[]; keys: { user_id: string; last_used_at: string | null }[]; admins: Set<string> } | null = null
+    try {
+      const [runsRes, keysRes, adminsRes] = await Promise.all([
+        db.from('collector_runs').select('source, ok, found, note, at').gte('at', new Date(now.getTime() - 14 * 86_400_000).toISOString()),
+        db.from('sync_keys').select('user_id, last_used_at'),
+        db.from('app_admins').select('user_id'),
+      ])
+      for (const r of [runsRes, keysRes, adminsRes]) if (r.error) throw r.error
+      const admins = new Set(((adminsRes.data ?? []) as { user_id: string }[]).map((a) => a.user_id).filter((id) => accounts.has(id)))
+      health = {
+        runs: (runsRes.data ?? []) as CollectorRun[],
+        keys: (keysRes.data ?? []) as { user_id: string; last_used_at: string | null }[],
+        // The collector belongs to whoever runs the app; with no admin set, every account hears about it
+        admins: admins.size > 0 ? admins : accounts,
+      }
+    } catch (err) {
+      console.error('Could not read what the failure alerts need (skipped this run):', err)
+    }
+    const healthFor = (userId: string, lastImport: string | null, games: FeedGame[]): HealthProblem[] => {
+      if (!health || !accounts.has(userId)) return []
+      const genshin = games.find((g) => g.preset_id === 'genshin')
+      return [
+        ...(health.admins.has(userId) ? collectorProblems(health.runs, now) : []),
+        ...helperProblems(userId, health.keys.filter((k) => k.user_id === userId).map((k) => k.last_used_at), now),
+        ...feedProblems(userId, !!genshin, lastImport, genshin?.created_at ?? null, now),
+      ]
+    }
     if (gamesRes.error) throw gamesRes.error
     if (completionsRes.error) throw completionsRes.error
     if (eventsRes.error) throw eventsRes.error
@@ -290,6 +320,7 @@ Deno.serve(async (req) => {
               endedPictures: await cleanEndedPictures(db, settings.user_id, now, false).catch((err) => ({ error: err instanceof Error ? err.message : String(err) })),
               genshinFeed: feed,
               endgameDates: cycleUpdates.map((u) => `${u.presetKey}: ends ${u.cycle_ends_at}${u.cycle_anchor ? ` (from ${u.cycle_anchor})` : ''}`),
+              health: healthFor(settings.user_id, settings.last_event_import_at, games).map((p) => p.text),
             },
           })
           continue
@@ -319,6 +350,33 @@ Deno.serve(async (req) => {
             throw err
           }
         }
+        // G2-7: something broken, once per problem, held like any reminder in quiet or work hours.
+        // A problem here never blocks anything else.
+        let alerts = 0
+        try {
+          const problems = isHeld(settings, now) ? [] : healthFor(settings.user_id, settings.last_event_import_at, games)
+          const freshProblems: HealthProblem[] = []
+          for (const p of problems) {
+            const { data, error } = await db
+              .from('notify_log')
+              .upsert({ user_id: settings.user_id, kind: 'health', dedupe_key: p.key }, { onConflict: 'dedupe_key', ignoreDuplicates: true })
+              .select('id')
+            if (error) throw error
+            if (data.length > 0) freshProblems.push(p)
+          }
+          if (freshProblems.length > 0) {
+            try {
+              await sendToDiscord(webhook!, freshProblems.map((p) => p.text).join('\n\n'), settings.discord_user_id)
+              alerts = freshProblems.length
+            } catch (err) {
+              await db.from('notify_log').delete().in('dedupe_key', freshProblems.map((p) => p.key))
+              throw err
+            }
+          }
+        } catch (err) {
+          console.error('Failure alerts could not be sent (will retry next run):', err)
+        }
+
         // Genshin events, about once a day. A problem here never blocks the reminders above.
         let imported: unknown = null
         let cleaned: unknown = null
@@ -343,7 +401,7 @@ Deno.serve(async (req) => {
           }
         }
 
-        report.push({ due: due.length, sent: sentCount, ...(imported ? { genshinImport: imported } : {}), ...(cleaned ? { endedPictures: cleaned } : {}) })
+        report.push({ due: due.length, sent: sentCount, ...(alerts ? { alerts } : {}), ...(imported ? { genshinImport: imported } : {}), ...(cleaned ? { endedPictures: cleaned } : {}) })
 
         // Shown on the Reminders page as "Last checked"
         const { error: stampError } = await db.from('user_settings').update({ last_reminder_run_at: now.toISOString() }).eq('user_id', settings.user_id)

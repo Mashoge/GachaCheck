@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkPayload, LIMITS, readBodyLimited, sameSecret } from '../../supabase/functions/_shared/ingest.ts'
+import { checkPayload, checkReport, LIMITS, readBodyLimited, sameSecret } from '../../supabase/functions/_shared/ingest.ts'
 
 // One article from the WuWa 3.8 Patch Notes, as the collector would send it
 const observation = (over: Record<string, unknown> = {}) => ({
@@ -198,5 +198,18 @@ describe('readBodyLimited', () => {
   it('refuses an empty request', async () => {
     const req = new Request('https://example.com/ingest', { method: 'POST' })
     expect(await readBodyLimited(req, 100)).toMatchObject({ ok: false, status: 400 })
+  })
+})
+
+describe('checkReport (G2-7)', () => {
+  it('takes a run report', () => {
+    expect(checkReport({ source: 'wuwa', ok: true, found: 12 })).toEqual({ ok: true, report: { source: 'wuwa', ok: true, found: 12, note: null } })
+    expect(checkReport({ source: 'nte', ok: false, found: null, note: 'x'.repeat(500) })).toMatchObject({ ok: true, report: { note: 'x'.repeat(300) } })
+  })
+
+  it('refuses anything out of shape', () => {
+    for (const bad of [null, [], { source: 'WuWa!', ok: true }, { source: 'wuwa', ok: 'yes' }, { source: 'wuwa', ok: true, found: -1 }, { source: 'wuwa', ok: true, found: 1.5 }, { source: 'wuwa', ok: true, note: 3 }]) {
+      expect(checkReport(bad).ok).toBe(false)
+    }
   })
 })

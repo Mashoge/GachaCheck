@@ -5,7 +5,8 @@ import json
 import httpx
 import pytest
 
-from gachacheck_collector.ingest import IngestError, send
+from gachacheck_collector import __main__ as cli
+from gachacheck_collector.ingest import IngestError, report_run, send
 
 URL = "https://example.supabase.co/functions/v1/ingest"
 
@@ -69,3 +70,56 @@ def test_printing_works_whatever_the_console_encoding(monkeypatch, capsys):
     assert cli.main(["nte", "--print"]) == 0
     narrow.flush()
     assert "「Test」".encode("utf-8") in narrow.buffer.getvalue()
+
+
+# ---------- G2-7: run reports ----------
+
+def test_a_run_report_says_how_the_run_went():
+    seen = []
+    with client_answering(200, {"saved": True}, seen) as client:
+        assert report_run(URL, "s3cret", "wuwa", False, None, "x" * 400, client=client) is True
+    request = seen[0]
+    assert request.url.params["report"] == "1"
+    assert request.headers["x-ingest-secret"] == "s3cret"
+    assert json.loads(request.content) == {"source": "wuwa", "ok": False, "found": None, "note": "x" * 300}
+
+
+def test_a_report_that_cannot_be_sent_never_raises():
+    def handler(request):
+        raise httpx.ConnectError("down")
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        assert report_run(URL, "s3cret", "wuwa", True, 3, client=client) is False
+    with client_answering(500, {"error": "no"}, []) as client:
+        assert report_run(URL, "s3cret", "wuwa", True, 3, client=client) is False
+
+
+@pytest.fixture
+def reports(monkeypatch):
+    sent = []
+    monkeypatch.setenv("INGEST_URL", URL)
+    monkeypatch.setenv("INGEST_SECRET", "s3cret")
+    monkeypatch.setattr(cli, "report_run", lambda url, secret, game, ok, found, note=None: sent.append((game, ok, found, note)) or True)
+    return sent
+
+
+def test_a_source_that_cannot_be_read_is_reported_as_failed(monkeypatch, reports):
+    def broken():
+        raise ValueError("The article index is not a list")
+
+    monkeypatch.setattr(cli.wuwa, "collect", broken)
+    assert cli.main(["wuwa"]) == 1
+    assert reports == [("wuwa", False, None, "Could not read the source: The article index is not a list")]
+
+
+def test_nothing_current_to_read_is_reported_as_fine_with_nothing_found(monkeypatch, reports):
+    monkeypatch.setattr(cli.nte, "collect", lambda: [])
+    assert cli.main(["nte"]) == 0
+    assert reports == [("nte", True, None, None)]
+
+
+def test_print_and_dry_runs_send_no_report(monkeypatch, reports):
+    monkeypatch.setattr(cli.nte, "collect", lambda: [])
+    cli.main(["nte", "--print"])
+    cli.main(["nte", "--dry-run"])
+    assert reports == []

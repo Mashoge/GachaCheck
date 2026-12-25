@@ -89,6 +89,20 @@ Field rules are in `supabase/functions/_shared/ingest.ts` (`checkPayload`). The 
 - **Endgame cycles** (`kind: endgame_cycle`) need `task_preset_key` and an `occurrence_key`
   (a cycle number or label, else the cycle's start date).
 
+## Run reports (G2-7)
+
+After every real run (not `--print` or `--dry-run`) the collector also sends `POST ?report=1` with the same
+secret and a small body:
+
+```json
+{ "source": "wuwa", "ok": true, "found": 14, "note": null }
+```
+
+`found` is how many items the patch notes had, or `null` when there was nothing current to read. `note` is the
+error, cut to 300 characters. Reports go to `collector_runs` (kept 90 days), and the reminder job pings Discord
+when a collector fails twice in a row, finds nothing in the patch notes twice in a row, or hasn't reported for
+36 hours. A report that can't be sent never changes the run's own result.
+
 ## When the collector may set `complete: true`
 
 `complete: true` tells the database "these are all the events in this article". Any observation the

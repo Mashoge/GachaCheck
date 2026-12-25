@@ -2,6 +2,7 @@
 //
 //   POST /functions/v1/ingest          saves the run (all or nothing)
 //   POST /functions/v1/ingest?dry=1    runs the same steps, then rolls them back; returns what would happen
+//   POST /functions/v1/ingest?report=1 G2-7: how a collector run went ({source, ok, found, note}), for the failure alerts
 //
 // Every call needs the header  x-ingest-secret: <INGEST_SECRET>.
 // This secret is separate from the reminder job's CRON_SECRET, so either can be replaced alone.
@@ -10,7 +11,7 @@
 // The payload contract is in README.md next to this file.
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { checkPayload, readBodyLimited, sameSecret } from '../_shared/ingest.ts'
+import { checkPayload, checkReport, readBodyLimited, sameSecret } from '../_shared/ingest.ts'
 
 const MAX_BODY_BYTES = 1_000_000
 
@@ -40,7 +41,8 @@ Deno.serve(async (req) => {
   }
   if (!sameSecret(req.headers.get('x-ingest-secret'), secret)) return reply({ error: 'Not allowed' }, 401)
 
-  const dry = new URL(req.url).searchParams.get('dry') === '1'
+  const params = new URL(req.url).searchParams
+  const dry = params.get('dry') === '1'
 
   const read = await readBodyLimited(req, MAX_BODY_BYTES)
   if (!read.ok) return reply({ error: read.error }, read.status)
@@ -50,6 +52,22 @@ Deno.serve(async (req) => {
     body = JSON.parse(read.text)
   } catch {
     return reply({ error: 'Body is not valid JSON' }, 400)
+  }
+
+  // G2-7: a run report, kept for the reminder job's checks (and only 90 days)
+  if (params.get('report') === '1') {
+    const checked = checkReport(body)
+    if (!checked.ok) return reply({ error: checked.error }, 400)
+    try {
+      const db = adminClient()
+      const { error } = await db.from('collector_runs').insert(checked.report)
+      if (error) throw error
+      await db.from('collector_runs').delete().lt('at', new Date(Date.now() - 90 * 86_400_000).toISOString())
+      return reply({ saved: true })
+    } catch (err) {
+      console.error(`[${requestId}] saving the run report failed:`, err)
+      return reply({ error: 'The report was not saved. Look up the request id in the function logs.' }, 500)
+    }
   }
 
   // Problems with the caller's own data are returned in full: they say what to fix in the collector

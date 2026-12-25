@@ -207,6 +207,27 @@ export function checkPayload(body: unknown): IngestCheck {
   return errors.length ? { ok: false, errors } : { ok: true, payload: { source, game, articles, art } }
 }
 
+// ---------- G2-7: run reports ----------
+// After every run the collector says how it went, so the reminder job can tell when it stops, keeps failing
+// or keeps finding nothing. POST ?report=1 with {source, ok, found, note}.
+
+export type RunReport = { source: string; ok: boolean; found: number | null; note: string | null }
+
+export function checkReport(body: unknown): { ok: true; report: RunReport } | { ok: false; error: string } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, error: 'The report must be an object' }
+  const b = body as Record<string, unknown>
+  if (typeof b.source !== 'string' || !/^[a-z0-9_-]{1,30}$/.test(b.source)) return { ok: false, error: 'source must be a short game key like "wuwa"' }
+  if (typeof b.ok !== 'boolean') return { ok: false, error: 'ok must be true or false' }
+  const found = b.found ?? null
+  if (found !== null && (typeof found !== 'number' || !Number.isInteger(found) || found < 0 || found > 100_000)) {
+    return { ok: false, error: 'found must be a whole number, or null when there was nothing current to read' }
+  }
+  const note = b.note ?? null
+  if (note !== null && typeof note !== 'string') return { ok: false, error: 'note must be text' }
+  // Cut, not refused: a long error message is still worth keeping
+  return { ok: true, report: { source: b.source, ok: b.ok, found: found as number | null, note: note ? (note as string).slice(0, 300) : null } }
+}
+
 // Compares two secrets without leaking how much of them matched
 export function sameSecret(given: string | null, expected: string): boolean {
   if (!given || !expected) return false
