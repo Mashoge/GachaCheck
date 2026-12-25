@@ -107,6 +107,18 @@ npx supabase stop
   best practices, or 95 for accessibility. To run it yourself after a build: `npm run lighthouse` (reports
   go to `.lighthouseci/reports`).
 
+## Offline (G2-3)
+
+- `public/sw.js` keeps the app itself (pages from the network when it answers, the app's fingerprinted files
+  once loaded). It only runs in the built app (`npm run build` then `npm run preview`), never in `npm run dev`.
+  Change `VERSION` in it if what it keeps ever needs throwing away.
+- `src/lib/offline.ts` saves Today's data on the device after every change and queues ticks, unticks and
+  stamina values made with no connection; `syncOfflineQueue` in `src/lib/today.ts` sends them when the app is
+  back online, opened or focused. A tick already there counts once, an untick removes it, and for stamina the
+  newest value wins. The header shows "Offline · N waiting" while anything waits.
+- `e2e/offline.e2e.ts` ticks with the network off, reopens the app offline, and checks the tick is saved
+  once the connection is back.
+
 ## Weekly recap
 
 "Last week" on Today (`src/components/WeekRecap.tsx`, numbers from `src/lib/weekRecap.ts`) shows for three

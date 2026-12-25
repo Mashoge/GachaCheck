@@ -1953,6 +1953,12 @@ dialog.gc-sheet::backdrop { background: rgb(0 0 0 / 0.6); }
 .gc-hist-month { position: absolute; right: 20px; top: 40px; font: italic 800 110px/1 var(--font-display); letter-spacing: -0.04em; color: color-mix(in srgb, currentColor 4%, transparent); pointer-events: none; }
 .gc-hist-run { border-color: color-mix(in srgb, var(--g) 40%, transparent); background: color-mix(in srgb, var(--g) 7%, transparent); }
 .gc-hist-run .gc-hist-num { color: var(--g); }
+.gc-offline { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid var(--color-edge); color: var(--color-ink); background: var(--color-surface); }
+.gc-offline[data-tone="offline"]::before { content: ''; width: 7px; height: 7px; border-radius: 99px; background: #f5a524; }
+.gc-offline[data-tone="syncing"]::before { content: ''; width: 7px; height: 7px; border-radius: 99px; background: var(--color-accent); animation: gc-blink 1s ease-in-out infinite; }
+.gc-offline[data-tone="failed"] { border-color: var(--color-urgent); color: var(--color-urgent); cursor: pointer; }
+@keyframes gc-blink { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .gc-offline[data-tone="syncing"]::before { animation: none; } }
 .gc-ask-chip { min-height: 36px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--color-line); font-size: 13px; color: var(--color-ink); background: transparent; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
 .gc-ask-chip:hover { border-color: var(--color-edge); }
 .gc-ask-chip[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent, #111); }

@@ -10,6 +10,7 @@ import { usePageLoading } from '../lib/pageLoading'
 import { forgetAppData } from '../lib/appData'
 import { LoadingCurtain } from './LoadingCurtain'
 import { AccountMenu } from './AccountMenu'
+import { OfflineBadge } from './OfflineBadge'
 import { watchTicks } from '../lib/tickMoment'
 import { leaveGuestMode, useIsGuest } from '../lib/guest'
 
@@ -71,6 +72,7 @@ export default function AppShell({ email, pwaInstall }: { email: string; pwaInst
                 Install
               </Button>
             )}
+            <OfflineBadge />
             <AccountMenu
               email={email}
               guest={guest}

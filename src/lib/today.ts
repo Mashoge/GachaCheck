@@ -9,6 +9,7 @@ import { useRefreshOnFocus } from './useRefreshOnFocus'
 import { createShared } from './shared'
 import { groupCompletionRows, nonResettingTaskIds, type CompletionRow } from './completionHistory'
 import type { TimerRow } from './gameTimers'
+import { applyQueue, enqueue, flushQueue, forgetDevice, isNetworkError, offlineState, opId, readCopy, readQueue, saveCopy } from './offline'
 
 export type Game = GameSummary
 export type Task = GameSummary['tasks'][number]
@@ -66,8 +67,35 @@ export function dailiesLeft(game: Game, data: TodayData, now: Date): Task[] {
   )
 }
 
-// Loads games (syncing outdated presets), recent completions, full goal history and upcoming events.
+// G2-3: whose data is on this device (for the saved copy and the offline queue)
+let deviceUser: string | null = null
+async function userId(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession() // read from this device, no network needed
+  deviceUser = data.session?.user.id ?? null
+  return deviceUser
+}
+
+// Loads Today's data, or (G2-3) the copy saved on this device when the server can't be reached. Changes still
+// waiting to be sent are put on top either way.
 async function loadToday(): Promise<TodayData> {
+  const user = await userId()
+  if (user) offlineState.set({ waiting: readQueue(user).length })
+  try {
+    const fresh = await loadTodayFromServer()
+    offlineState.set({ offline: false, savedAt: null })
+    return user ? applyQueue(fresh, readQueue(user)) : fresh
+  } catch (err) {
+    const copy = user && isNetworkError(err) ? readCopy<Game, EventRow>(user) : null
+    if (!copy) throw err
+    offlineState.set({ offline: true, savedAt: copy.savedAt })
+    const { savedAt: _, ...data } = copy
+    void _
+    return applyQueue(data, readQueue(user!))
+  }
+}
+
+// Loads games (syncing outdated presets), recent completions, full goal history and upcoming events.
+async function loadTodayFromServer(): Promise<TodayData> {
   const since = new Date(Date.now() - 62 * 86_400_000).toISOString()
   const [games, completionsRes, eventsRes] = await Promise.all([
     loadGames(),
@@ -95,10 +123,59 @@ async function loadToday(): Promise<TodayData> {
 // them shows it at once instead of "Loading…"; each page still loads a fresh copy in the background.
 const todayData = createShared(loadToday)
 
+// G2-3: every version of the copy is saved on this device (a moment after it changes), for opening offline
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+todayData.subscribe(() => {
+  if (saveTimer) clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    const d = todayData.get()
+    if (d && deviceUser) saveCopy(deviceUser, d)
+  }, 400)
+})
+
+/** G2-3: sends the changes waiting on this device, then reloads if any went through. */
+export async function syncOfflineQueue(): Promise<void> {
+  const user = deviceUser ?? (await userId())
+  if (!user || readQueue(user).length === 0 || offlineState.get().syncing) return
+  offlineState.set({ syncing: true })
+  try {
+    const result = await flushQueue(user, {
+      async tick(op) {
+        const { error } = await supabase.from('completions').insert({ task_id: op.taskId, user_id: user, period_start: op.periodStart, amount: 1, completed_at: op.at })
+        if (error && error.code === '23505') return 'duplicate' // already ticked on another device: counts once
+        if (error) throw error
+        return 'ok'
+      },
+      async untick(op) {
+        const { error } = await supabase.from('completions').delete().in('id', op.ids)
+        if (error) throw error
+      },
+      async meter(op) {
+        // The newest value wins: one set later somewhere else is kept
+        const { error } = await supabase.from('stamina_meters')
+          .update({ current_value: op.value, value_recorded_at: op.at })
+          .eq('id', op.meterId).lt('value_recorded_at', op.at)
+        if (error) throw error
+      },
+    })
+    offlineState.set({
+      offline: result.stopped,
+      failed: result.dropped.length > 0 ? `${result.dropped.length === 1 ? 'A change' : `${result.dropped.length} changes`} made offline couldn't be saved: ${result.dropped[0]}` : offlineState.get().failed,
+    })
+    if (result.sent > 0 || result.dropped.length > 0) await todayData.refresh().catch(() => {})
+  } finally {
+    offlineState.set({ syncing: false })
+  }
+}
+
 /** Reloads Today's shared copy (after games are added elsewhere). */
 export const refreshTodayData = () => todayData.refresh()
 /** Forget the shared copy on sign-out, so the next account never sees it. */
-export const forgetTodayData = () => todayData.clear()
+export const forgetTodayData = () => {
+  todayData.clear()
+  if (deviceUser) forgetDevice(deviceUser) // G2-3: the saved copy and any waiting changes go too
+  deviceUser = null
+}
 
 export function useTodayData() {
   const data = useSyncExternalStore(todayData.subscribe, todayData.get)
@@ -116,6 +193,7 @@ export function useTodayData() {
 
   const refresh = useCallback(async () => {
     try {
+      await syncOfflineQueue() // G2-3: waiting changes first, so the fresh copy has them
       await todayData.refresh()
       setError(null)
     } catch (err) {
@@ -123,6 +201,15 @@ export function useTodayData() {
     }
   }, [])
   useRefreshOnFocus(refresh)
+
+  // G2-3: back online, or still waiting: send what's queued (and try again every half minute meanwhile)
+  useEffect(() => {
+    const send = () => void syncOfflineQueue()
+    window.addEventListener('online', send)
+    const id = setInterval(() => { if (offlineState.get().waiting > 0 && navigator.onLine) send() }, 30_000)
+    send()
+    return () => { window.removeEventListener('online', send); clearInterval(id) }
+  }, [])
 
   // Change the shared copy right away so ticks feel instant; the server call follows.
   const setData = useCallback((fn: (d: TodayData) => TodayData) => todayData.change(fn), [])
@@ -153,6 +240,12 @@ export function useTodayData() {
         patchCompletions(taskId, (list) => list.map((c) => (c.id === tempId ? { id: row.id, at: row.completed_at } : c)))
         return row.id
       } catch (err) {
+        // G2-3: no signal: the tick stays and waits to be sent
+        if (isNetworkError(err) && deviceUser) {
+          enqueue(deviceUser, { kind: 'tick', id: opId(), taskId, periodStart: periodStart.toISOString(), at: (at ?? new Date()).toISOString(), tempId, custom: !!at })
+          offlineState.set({ offline: true })
+          return tempId
+        }
         setError(messageOf(err))
         await refresh()
         return null
@@ -167,10 +260,20 @@ export function useTodayData() {
       if (ids.length === 0) return true
       patchCompletions(taskId, (list) => list.filter((c) => !ids.includes(c.id)))
       try {
-        const { error: err } = await supabase.from('completions').delete().in('id', ids)
-        if (err) throw err
+        // A tick still waiting to be sent has nothing on the server to delete
+        const serverIds = ids.filter((id) => !id.startsWith('temp-'))
+        if (serverIds.length > 0) {
+          const { error: err } = await supabase.from('completions').delete().in('id', serverIds)
+          if (err) throw err
+        }
+        if (deviceUser && serverIds.length < ids.length) enqueue(deviceUser, { kind: 'untick', id: opId(), taskId, ids })
         return true
       } catch (err) {
+        if (isNetworkError(err) && deviceUser) {
+          enqueue(deviceUser, { kind: 'untick', id: opId(), taskId, ids })
+          offlineState.set({ offline: true })
+          return true
+        }
         setError(messageOf(err))
         await refresh()
         return false
@@ -215,6 +318,11 @@ export function useTodayData() {
           if (err) throw err
         }
       } catch (err) {
+        if (isNetworkError(err) && deviceUser) {
+          for (const u of updates) enqueue(deviceUser, { kind: 'meter', id: opId(), meterId: u.id, value: u.current_value, at: iso })
+          offlineState.set({ offline: true })
+          return
+        }
         setError(messageOf(err))
         await refresh()
       }
